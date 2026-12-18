@@ -64,7 +64,7 @@
     "electron": "44.12.2",
     "playwright": "1.66.0",
     "typescript": "6.0.3",
-    "vite": "8.4.2"
+    "vite": "8.4.3"
   },
   "productName": "desktop"
 }
