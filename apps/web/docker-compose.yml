@@ -2,7 +2,7 @@ name: card-game-template-web
 
 services:
   postgres:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: card-game-template-web-postgres
     restart: unless-stopped
     environment:
@@ -21,7 +21,7 @@ services:
       start_period: 10s
 
   postgres-dev:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: '${DEV_DB_CONTAINER_NAME:-web-dev-postgres}'
     profiles: ['dev']
     environment:
@@ -44,7 +44,7 @@ services:
       start_period: 5s
 
   postgres-dev-host:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: '${DEV_DB_HOST_CONTAINER_NAME:-web-dev-postgres-host}'
     profiles: ['dev']
     network_mode: host
@@ -67,7 +67,7 @@ services:
       start_period: 5s
 
   postgres-test:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: '${TEST_DB_CONTAINER_NAME:-web-test-postgres}'
     profiles: ['test']
     environment:
@@ -86,7 +86,7 @@ services:
       start_period: 5s
 
   mailpit:
-    image: axllent/mailpit:latest@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - '1029:1025' # SMTP
       - '8029:8025' # Web UI
