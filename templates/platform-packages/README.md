@@ -7,6 +7,7 @@ Copy this folder into a dedicated public repository when you are ready to share 
 - Bun workspace root
 - Turbo pipeline
 - Changesets configuration
+- `renovate.json` extending the shared `github>moritzbrantner/coding-agent-conventions` Renovate preset
 - optional npm publishing workflow (producer side only; consumers never depend on it)
 - starter package manifests for UI and config packages
 - consumers pin packages as git source dependencies on a commit SHA; see `PLATFORM_PACKAGES.md`
