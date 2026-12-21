@@ -27,6 +27,27 @@ test('Renovate is the only configured routine dependency updater', () => {
   );
 });
 
+test('the platform-packages template ships Renovate instead of Dependabot', () => {
+  const template = JSON.parse(
+    readFileSync(
+      new URL('../../templates/platform-packages/renovate.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(template.extends, [
+    'github>moritzbrantner/coding-agent-conventions',
+  ]);
+  assert.equal(
+    existsSync(
+      new URL(
+        '../../templates/platform-packages/.github/dependabot.yml',
+        import.meta.url,
+      ),
+    ),
+    false,
+  );
+});
+
 test('Expo SDK 55 compatibility restrictions survive updater migration', () => {
   assert.equal(
     ruleFor('react-native', 'apps/mobile/package.json')?.allowedVersions,
