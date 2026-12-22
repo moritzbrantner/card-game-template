@@ -901,3 +901,124 @@ test('Phase 10 bots prefer laying a completed phase when it is available', () =>
 
   assert.equal(selectedMove?.kind, 'lay-phase');
 });
+
+function hitLastCardState(phaseDefinitions: readonly Phase10PhaseDefinition[]) {
+  const phase = {
+    label: phaseDefinitions[0]!.label,
+    laidGroups: null,
+    phaseIndex: 0,
+    phaseNumber: 1,
+  };
+
+  return createState({
+    drawnCardThisTurn: true,
+    hands: {
+      p1: [numberCard('green', 5, 'green-5')],
+      p2: [numberCard('green', 2, 'p2-green-2')],
+      p3: [numberCard('blue', 11, 'p3-blue-11')],
+    },
+    phaseDefinitions,
+    phases: {
+      p1: {
+        ...phase,
+        laidGroups: [
+          {
+            cards: [
+              numberCard('red', 5, 'red-5'),
+              numberCard('yellow', 5, 'yellow-5'),
+              wild('wild-1'),
+            ],
+            cardIds: ['red-5', 'yellow-5', 'wild-1'],
+            label: 'Set of 5s + wild',
+            type: 'set',
+            value: 5,
+          },
+        ],
+      },
+      p2: phase,
+      p3: phase,
+    },
+  });
+}
+
+test('hitting the last card in the final phase wins the match', () => {
+  const engine = createGameEngine(adapter);
+  const state = hitLastCardState(defaultPhase10Phases);
+  const hit = engine
+    .inspect(state)
+    .legalMoves.find((move) => move.kind === 'hit-phase');
+
+  assert.ok(hit);
+  const { nextState, result } = engine.submitMove(state, hit);
+
+  assert.equal(nextState.state.winnerPlayerId, 'p1');
+  assert.deepEqual(result?.winnerIds, ['p1']);
+});
+
+test('hitting the last card in an earlier phase starts the next round', () => {
+  const engine = createGameEngine(adapter);
+  const state = hitLastCardState([
+    { id: 'phase-1', label: 'One set', setCount: 1, setSize: 3 },
+    { id: 'phase-2', label: 'Bigger set', setCount: 1, setSize: 4 },
+  ]);
+  const hit = engine
+    .inspect(state)
+    .legalMoves.find((move) => move.kind === 'hit-phase');
+
+  assert.ok(hit);
+  const { nextState } = engine.submitMove(state, hit);
+
+  assert.equal(nextState.state.winnerPlayerId, null);
+  assert.equal(nextState.state.round, 2);
+  assert.equal(nextState.state.phases.p1?.phaseIndex, 1);
+  assert.equal(nextState.state.drawnCardThisTurn, false);
+});
+
+test('laying a phase with the whole hand wins the final phase', () => {
+  const engine = createGameEngine(adapter);
+  const state = createState({
+    drawnCardThisTurn: true,
+    hands: {
+      p1: [
+        numberCard('red', 5, 'red-5'),
+        numberCard('yellow', 5, 'yellow-5'),
+        wild('wild-1'),
+        numberCard('red', 7, 'red-7'),
+        numberCard('blue', 7, 'blue-7'),
+        numberCard('green', 7, 'green-7'),
+      ],
+      p2: [numberCard('green', 2, 'p2-green-2')],
+      p3: [numberCard('blue', 11, 'p3-blue-11')],
+    },
+  });
+  const lay = engine
+    .inspect(state)
+    .legalMoves.find((move) => move.kind === 'lay-phase');
+
+  assert.ok(lay);
+  assert.deepEqual(engine.submitMove(state, lay).result?.winnerIds, ['p1']);
+});
+
+test('skip cards are only dealt at tables that allow skipping', () => {
+  function deckFor(allowSkipping: boolean) {
+    const { state } = adapter.createInitialState({
+      matchId: 'deck',
+      players,
+      setup: { seed: 'deck', rules: { allowSkipping } },
+      executionMode: 'local',
+    });
+    return [
+      ...state.drawPile,
+      ...state.discardPile,
+      ...Object.values(state.hands).flat(),
+    ];
+  }
+
+  const withSkips = deckFor(true);
+  const withoutSkips = deckFor(false);
+
+  assert.equal(withSkips.length, 108);
+  assert.equal(withSkips.filter((card) => card.kind === 'skip').length, 4);
+  assert.equal(withoutSkips.length, 104);
+  assert.ok(withoutSkips.every((card) => card.kind !== 'skip'));
+});

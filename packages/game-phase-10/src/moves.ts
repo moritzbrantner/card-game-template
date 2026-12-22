@@ -173,6 +173,34 @@ function validatePhaseGroupsMove(
   });
 }
 
+/** Ends the round, or the match in the final phase, once a hand is empty. */
+function finishIfHandEmpty(
+  state: MatchState<Phase10State>,
+  playerId: PlayerId,
+): MatchState<Phase10State> {
+  const phase = activePhase(state, playerId);
+
+  if ((state.state.hands[playerId] ?? []).length > 0 || !phase.laidGroups) {
+    return state;
+  }
+
+  if (phase.phaseIndex < state.state.phaseDefinitions.length - 1) {
+    return createNextRoundState(state, playerId);
+  }
+
+  return {
+    ...state,
+    activePlayerId: playerId,
+    turn: state.turn + 1,
+    state: {
+      ...state.state,
+      drawnCardThisTurn: false,
+      skippedPlayerIds: [],
+      winnerPlayerId: playerId,
+    },
+  };
+}
+
 export function applyDrawMove(
   state: MatchState<Phase10State>,
   move: Phase10DrawCardMove,
@@ -253,18 +281,21 @@ export function applyLayMove(
     ),
   };
 
-  return {
-    ...state,
-    state: {
-      ...state.state,
-      hands: {
-        ...state.state.hands,
-        [move.playerId]: removed.cards,
+  return finishIfHandEmpty(
+    {
+      ...state,
+      state: {
+        ...state.state,
+        hands: {
+          ...state.state.hands,
+          [move.playerId]: removed.cards,
+        },
+        lastEvent: `${move.playerId} laid ${phaseDefinition.label}`,
+        phases: nextPhases,
       },
-      lastEvent: `${move.playerId} laid ${phaseDefinition.label}`,
-      phases: nextPhases,
     },
-  };
+    move.playerId,
+  );
 }
 
 export function applyHitMove(
@@ -299,18 +330,21 @@ export function applyHitMove(
     ),
   };
 
-  return {
-    ...state,
-    state: {
-      ...state.state,
-      hands: {
-        ...state.state.hands,
-        [move.playerId]: removed.cards,
+  return finishIfHandEmpty(
+    {
+      ...state,
+      state: {
+        ...state.state,
+        hands: {
+          ...state.state.hands,
+          [move.playerId]: removed.cards,
+        },
+        lastEvent: `${move.playerId} hit ${targetPhase.label}`,
+        phases: nextPhases,
       },
-      lastEvent: `${move.playerId} hit ${targetPhase.label}`,
-      phases: nextPhases,
     },
-  };
+    move.playerId,
+  );
 }
 
 export function applyDiscardMove(
@@ -325,8 +359,8 @@ export function applyDiscardMove(
   }
 
   if (removed.card.kind === 'skip') {
-    // Skip cards stay in the deck when skipping is disabled, so they must remain
-    // discardable (without a target) or a hand of only skips could never discard.
+    // Rounds dealt before skips left the no-skipping deck can still hold them, so
+    // they stay discardable without a target.
     if (!state.state.rules.allowSkipping) {
       if (move.payload.targetPlayerId) {
         throw new Error('Skipping is disabled for this table.');
@@ -339,31 +373,25 @@ export function applyDiscardMove(
     }
   }
 
-  const laidGroups = state.state.phases[move.playerId]?.laidGroups;
-  const currentPhase = state.state.phases[move.playerId];
-  const completedFinalPhase = Boolean(
-    removed.cards.length === 0 &&
-    laidGroups &&
-    currentPhase &&
-    currentPhase.phaseIndex >= state.state.phaseDefinitions.length - 1,
-  );
-  const winnerPlayerId = completedFinalPhase ? move.playerId : null;
-
-  if (removed.cards.length === 0 && laidGroups && !winnerPlayerId) {
-    return createNextRoundState(
-      {
-        ...state,
-        state: {
-          ...state.state,
-          discardPile: [...state.state.discardPile, removed.card],
-          hands: {
-            ...state.state.hands,
-            [move.playerId]: removed.cards,
-          },
-        },
+  const discarded: MatchState<Phase10State> = {
+    ...state,
+    state: {
+      ...state.state,
+      discardPile: [...state.state.discardPile, removed.card],
+      hands: {
+        ...state.state.hands,
+        [move.playerId]: removed.cards,
       },
-      move.playerId,
-    );
+      lastEvent:
+        removed.card.kind === 'skip' && move.payload.targetPlayerId
+          ? `${move.playerId} skipped ${move.payload.targetPlayerId}`
+          : `${move.playerId} discarded ${removed.card.label}`,
+    },
+  };
+  const finished = finishIfHandEmpty(discarded, move.playerId);
+
+  if (finished !== discarded) {
+    return finished;
   }
 
   const pendingSkips = new Set(state.state.skippedPlayerIds);
@@ -379,23 +407,13 @@ export function applyDiscardMove(
   });
 
   return {
-    ...state,
-    activePlayerId: winnerPlayerId ? move.playerId : nextTurn.activePlayerId,
+    ...discarded,
+    activePlayerId: nextTurn.activePlayerId,
     turn: state.turn + 1,
     state: {
-      ...state.state,
-      discardPile: [...state.state.discardPile, removed.card],
+      ...discarded.state,
       drawnCardThisTurn: false,
-      hands: {
-        ...state.state.hands,
-        [move.playerId]: removed.cards,
-      },
-      lastEvent:
-        removed.card.kind === 'skip' && move.payload.targetPlayerId
-          ? `${move.playerId} skipped ${move.payload.targetPlayerId}`
-          : `${move.playerId} discarded ${removed.card.label}`,
-      skippedPlayerIds: winnerPlayerId ? [] : nextTurn.skippedPlayerIds,
-      winnerPlayerId,
+      skippedPlayerIds: nextTurn.skippedPlayerIds,
     },
   };
 }

@@ -1194,3 +1194,21 @@ test('UNO replay analysis tracks missed UNO calls as penalties', () => {
     won: false,
   });
 });
+
+test('every deal keeps all 108 cards in play', () => {
+  for (let seed = 0; seed < 200; seed += 1) {
+    const { state } = adapter.createInitialState({
+      matchId: 'deal',
+      players,
+      setup: { seed },
+      executionMode: 'local',
+    });
+    const cardIds = [
+      ...state.drawPile,
+      ...state.discardPile,
+      ...Object.values(state.hands).flat(),
+    ].map((card) => card.id);
+
+    assert.equal(new Set(cardIds).size, 108, `seed ${seed} lost cards`);
+  }
+});
