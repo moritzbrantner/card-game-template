@@ -368,16 +368,6 @@ describe('UnoPageClient lobby flow', () => {
           lastSequence: 0,
           executionMode: 'server-authoritative',
           replayFormatVersion: 'match-replay-v1',
-          match: {
-            activePlayerId: 'player-1',
-            executionMode: 'server-authoritative',
-            gameId: 'uno-style',
-            matchId: 'match-1',
-            players: [],
-            state: {},
-            turn: 1,
-          },
-          legalMoves: [],
           selectedActorPlayerId: 'player-1',
           view: {
             activeColor: 'red',
@@ -479,16 +469,6 @@ describe('UnoPageClient lobby flow', () => {
           lastSequence: 0,
           executionMode: 'server-authoritative',
           replayFormatVersion: 'match-replay-v1',
-          match: {
-            activePlayerId: 'player-1',
-            executionMode: 'server-authoritative',
-            gameId: 'uno-style',
-            matchId: 'match-1',
-            players: [],
-            state: {},
-            turn: 1,
-          },
-          legalMoves: [],
           selectedActorPlayerId: 'player-1',
           view: {
             activeColor: 'red',

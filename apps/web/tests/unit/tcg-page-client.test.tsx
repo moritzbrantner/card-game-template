@@ -71,19 +71,6 @@ function createSnapshot(overrides: Record<string, unknown> = {}) {
         turnsCompleted: 0,
       },
     },
-    match: {
-      matchId: 'match-tcg-1',
-      gameId: 'arcane-duel',
-      activePlayerId: 'p1',
-      executionMode: 'server-authoritative',
-      turn: 1,
-      players: [
-        { playerId: 'p1', displayName: 'Alice' },
-        { playerId: 'p2', displayName: 'Rune Bot' },
-      ],
-      state: {},
-    },
-    legalMoves: [{ kind: 'end-turn', playerId: 'p1', payload: {} }],
     selectedActorPlayerId: 'p1',
     view: {
       activePlayerId: 'p1',

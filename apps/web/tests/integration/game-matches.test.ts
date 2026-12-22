@@ -280,7 +280,6 @@ describe('game matches', () => {
     }
 
     expect(created.data.gameId).toBe('texas-holdem');
-    expect(created.data.match.gameId).toBe('texas-holdem');
     expect(created.data.view.players[0]?.visibleCards).toHaveLength(2);
     expect(created.data.view.legalActions.length).toBeGreaterThan(0);
 
@@ -367,6 +366,11 @@ describe('game matches', () => {
       );
     }
 
+    await db
+      .update(gameMatches)
+      .set({ status: 'completed' })
+      .where(eq(gameMatches.id, created.data.matchId));
+
     const replay = await getPokerReplayUseCase(null, created.data.matchId);
 
     expect(replay).toEqual({
@@ -382,7 +386,7 @@ describe('game matches', () => {
             gameVersion: 'texas-holdem',
             rulesetVersion: 'texas-holdem',
             setup: expect.objectContaining({
-              seed: created.data.matchId,
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
             }),
           }),
         }),
@@ -414,7 +418,6 @@ describe('game matches', () => {
     }
 
     expect(created.data.gameId).toBe('arcane-duel');
-    expect(created.data.match.gameId).toBe('arcane-duel');
     expect(created.data.view.players).toHaveLength(2);
     expect(created.data.view.legalActions.length).toBeGreaterThan(0);
 
@@ -508,31 +511,6 @@ describe('game matches', () => {
     expect(match?.lastSequence).toBe(submitted.data.lastSequence);
     expect(moves).toHaveLength(submitted.data.lastSequence);
 
-    const replay = await getTcgReplayUseCase(null, created.data.matchId);
-
-    expect(replay).toEqual({
-      ok: true,
-      data: expect.objectContaining({
-        analysis: expect.objectContaining({
-          acceptedMoveCount: submitted.data.lastSequence,
-          gameId: 'arcane-duel',
-        }),
-        replay: expect.objectContaining({
-          gameId: 'arcane-duel',
-          metadata: expect.objectContaining({
-            gameVersion: 'arcane-duel',
-            rulesetVersion: 'arcane-duel',
-            setup: expect.objectContaining({
-              seed: created.data.matchId,
-            }),
-          }),
-        }),
-        summary: expect.objectContaining({
-          gameId: 'arcane-duel',
-        }),
-      }),
-    });
-
     const invalid = await submitTcgMoveUseCase(null, created.data.matchId, {
       move: {
         playerId: 'p1',
@@ -553,6 +531,31 @@ describe('game matches', () => {
       .update(gameMatches)
       .set({ status: 'completed' })
       .where(eq(gameMatches.id, created.data.matchId));
+
+    const replay = await getTcgReplayUseCase(null, created.data.matchId);
+
+    expect(replay).toEqual({
+      ok: true,
+      data: expect.objectContaining({
+        analysis: expect.objectContaining({
+          acceptedMoveCount: submitted.data.lastSequence,
+          gameId: 'arcane-duel',
+        }),
+        replay: expect.objectContaining({
+          gameId: 'arcane-duel',
+          metadata: expect.objectContaining({
+            gameVersion: 'arcane-duel',
+            rulesetVersion: 'arcane-duel',
+            setup: expect.objectContaining({
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
+            }),
+          }),
+        }),
+        summary: expect.objectContaining({
+          gameId: 'arcane-duel',
+        }),
+      }),
+    });
 
     const completedSubmit = await submitTcgMoveUseCase(
       null,
@@ -1185,7 +1188,7 @@ describe('game matches', () => {
       submitted.data.analysis?.generic.acceptedMoveCount,
     );
     expect(match?.latestStateJson.turn).toBeGreaterThan(
-      created.data.match.turn,
+      match!.initialStateJson.turn,
     );
 
     const updates = await getUnoMatchRealtimeUseCase(
@@ -1372,6 +1375,10 @@ describe('game matches', () => {
       return;
     }
 
+    const [match] = await getDb()
+      .select()
+      .from(gameMatches)
+      .where(eq(gameMatches.id, created.data.matchId));
     const abandoned = await abandonUnoMatchUseCase(null, created.data.matchId);
     expect(abandoned).toEqual({
       ok: true,
@@ -1389,7 +1396,7 @@ describe('game matches', () => {
             gameVersion: '1.0.0',
             rulesetVersion: 'uno-style-v1',
             setup: expect.objectContaining({
-              seed: created.data.matchId,
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
             }),
           }),
         }),

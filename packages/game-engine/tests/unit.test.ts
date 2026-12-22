@@ -583,6 +583,17 @@ test('shuffleWithSeed is deterministic for the same seed', () => {
   );
 });
 
+test('seeds that share a 32-bit hash still shuffle differently', () => {
+  // Both strings have the FNV-1a hash 0x5e4daa9d. If only 32 bits of the seed
+  // reached the shuffle, a player could try every seed against their own hand.
+  const deck = Array.from({ length: 52 }, (_, index) => index);
+
+  assert.notDeepEqual(
+    shuffleWithSeed(deck, 'costarring'),
+    shuffleWithSeed(deck, 'liquid'),
+  );
+});
+
 test('card stack helpers add, remove, draw, and move cards immutably', () => {
   const stack = [
     { id: 'c1', label: 'One' },

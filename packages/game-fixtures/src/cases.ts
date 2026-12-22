@@ -500,8 +500,8 @@ export const engineFixtureCases: readonly CardGameFixtureCase[] = [
     expected: {
       initialDigest: {
         activePlayerId: 'p1',
-        currentColor: 'green',
-        discardTopId: 'green-number-8-1',
+        currentColor: 'red',
+        discardTopId: 'red-number-2-1',
         drawPileCount: 93,
         drawnCardThisTurnId: null,
         handCounts: { p1: 7, p2: 7 },
