@@ -6,12 +6,13 @@ import type {
   Phase10Color,
   Phase10PhaseDefinition,
   Phase10PlayerPhaseState,
+  Phase10Rules,
   Phase10State,
 } from './types.ts';
 
 const COLORS: readonly Phase10Color[] = ['red', 'yellow', 'green', 'blue'];
 
-function createDeck(): Phase10Card[] {
+function createDeck(includeSkips: boolean): Phase10Card[] {
   const cards: Phase10Card[] = [];
 
   for (let copy = 0; copy < 2; copy += 1) {
@@ -37,7 +38,7 @@ function createDeck(): Phase10Card[] {
     });
   }
 
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; includeSkips && index < 4; index += 1) {
     cards.push({
       color: 'skip',
       id: `skip-${index}`,
@@ -120,11 +121,12 @@ export function playerOrder<
 
 export function dealRound(
   players: readonly { playerId: PlayerId; seat: number }[],
-  handSize: number,
+  rules: Pick<Phase10Rules, 'allowSkipping' | 'handSize'>,
   seed: number | string,
 ) {
+  const { handSize } = rules;
   const orderedPlayers = playerOrder(players);
-  const deck = shuffleWithSeed(createDeck(), seed);
+  const deck = shuffleWithSeed(createDeck(rules.allowSkipping), seed);
   const hands: Record<PlayerId, readonly Phase10Card[]> = {};
   let deckIndex = 0;
 
@@ -204,7 +206,7 @@ export function createNextRoundState(
   const nextRound = state.state.round + 1;
   const deal = dealRound(
     state.players,
-    state.state.rules.handSize,
+    state.state.rules,
     `${state.state.seed}:round:${nextRound}`,
   );
   const phases = Object.fromEntries(

@@ -66,7 +66,7 @@ export function createPhase10Adapter(): GameAdapter<
       };
       const seed = setup.seed ?? 'phase-10';
       const phaseDefinitions = createPhaseDefinitions(rules, setup.phases);
-      const deal = dealRound(orderedPlayers, rules.handSize, `${seed}:round:1`);
+      const deal = dealRound(orderedPlayers, rules, `${seed}:round:1`);
       const phases: Record<PlayerId, Phase10PlayerPhaseState> = {};
       const firstPhase = phaseDefinitions[0]!;
 

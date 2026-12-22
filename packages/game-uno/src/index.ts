@@ -973,7 +973,11 @@ export function createUnoAdapter(): GameAdapter<
 
       let openingDiscard = deck[deckIndex]!;
 
+      // Wilds cannot open the discard pile, so they go under the draw pile.
+      const skippedWilds: UnoCard[] = [];
+
       while (openingDiscard.color === 'wild') {
+        skippedWilds.push(openingDiscard);
         deckIndex += 1;
         openingDiscard = deck[deckIndex]!;
       }
@@ -989,7 +993,7 @@ export function createUnoAdapter(): GameAdapter<
           currentColor: openingDiscard.color,
           direction: 1,
           discardPile: [openingDiscard],
-          drawPile: deck.slice(deckIndex + 1),
+          drawPile: [...deck.slice(deckIndex + 1), ...skippedWilds],
           drawnCardThisTurnId: null,
           hands,
           lastEvent: `Opening discard: ${openingDiscard.label}`,
