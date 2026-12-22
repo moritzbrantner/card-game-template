@@ -119,7 +119,7 @@ export function toSessionParticipants(
   }));
 }
 
-function getViewerPlayerId(
+export function getViewerPlayerId(
   participants: readonly GameMatchParticipantRecord[],
   identity: MatchOwnerIdentity,
 ) {
@@ -968,7 +968,10 @@ export function buildPersistedGameMatchRecord<
     replayFormatVersion: MATCH_REPLAY_FORMAT_VERSION,
     startedAt: replay.startedAt,
     finishedAt: input.finishedAt ?? replay.finishedAt,
-    updatedAt: input.finishedAt ?? replay.finishedAt ?? input.createdAt,
+    updatedAt:
+      input.finishedAt ??
+      replay.acceptedMoves.at(-1)?.acceptedAt ??
+      input.createdAt,
     createdAt: input.createdAt,
     createdBy: input.createdBy,
     initialState: replay.initialState,

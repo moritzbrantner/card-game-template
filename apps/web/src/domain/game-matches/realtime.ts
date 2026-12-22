@@ -6,13 +6,15 @@ type UnoMatchSocketLike = {
   close(code?: number, reason?: string): void;
 };
 
-type UnoMatchEvent = {
-  type: 'uno.match.snapshot';
-  snapshot: PersistedUnoMatchSnapshotDto;
+type UnoMatchSubscriber = {
+  /** Loads the match as seen by the player who owns this socket. */
+  loadSnapshot(): Promise<PersistedUnoMatchSnapshotDto | null>;
+  latestRequest: number;
+  socket: UnoMatchSocketLike;
 };
 
 type RealtimeState = {
-  unoMatchSubscribers: Map<string, Set<UnoMatchSocketLike>>;
+  unoMatchSubscribers: Map<string, Set<UnoMatchSubscriber>>;
 };
 
 function getRealtimeState(): RealtimeState {
@@ -32,60 +34,60 @@ function getRealtimeState(): RealtimeState {
   return state;
 }
 
-function encodeEvent(event: UnoMatchEvent) {
-  return JSON.stringify(event);
-}
+async function sendLatestSnapshot(subscriber: UnoMatchSubscriber) {
+  subscriber.latestRequest += 1;
+  const request = subscriber.latestRequest;
 
-export function subscribeToUnoMatch(
-  matchId: string,
-  socket: UnoMatchSocketLike,
-) {
-  const state = getRealtimeState();
-  const subscribers = state.unoMatchSubscribers.get(matchId) ?? new Set();
-  subscribers.add(socket);
-  state.unoMatchSubscribers.set(matchId, subscribers);
+  try {
+    const snapshot = await subscriber.loadSnapshot();
 
-  return () => {
-    const currentSubscribers = state.unoMatchSubscribers.get(matchId);
-
-    if (!currentSubscribers) {
+    // A newer request is already loading a snapshot at least as recent.
+    if (request !== subscriber.latestRequest) {
       return;
     }
 
-    currentSubscribers.delete(socket);
+    if (snapshot && subscriber.socket.readyState === 1) {
+      subscriber.socket.send(
+        JSON.stringify({ type: 'uno.match.snapshot', snapshot }),
+      );
+    }
+  } catch {
+    // The client reconnects and starts over from a fresh snapshot.
+    subscriber.socket.close(1011, 'Unable to load match.');
+  }
+}
 
-    if (currentSubscribers.size === 0) {
+/** Sends the current snapshot, then a new one after every published change. */
+export function subscribeToUnoMatch(
+  matchId: string,
+  socket: UnoMatchSocketLike,
+  loadSnapshot: UnoMatchSubscriber['loadSnapshot'],
+) {
+  const state = getRealtimeState();
+  const subscribers = state.unoMatchSubscribers.get(matchId) ?? new Set();
+  const subscriber: UnoMatchSubscriber = {
+    loadSnapshot,
+    latestRequest: 0,
+    socket,
+  };
+  subscribers.add(subscriber);
+  state.unoMatchSubscribers.set(matchId, subscribers);
+  void sendLatestSnapshot(subscriber);
+
+  return () => {
+    subscribers.delete(subscriber);
+
+    if (
+      subscribers.size === 0 &&
+      state.unoMatchSubscribers.get(matchId) === subscribers
+    ) {
       state.unoMatchSubscribers.delete(matchId);
     }
   };
 }
 
-export function publishUnoMatchSnapshot(
-  snapshot: PersistedUnoMatchSnapshotDto,
-) {
-  const subscribers = getRealtimeState().unoMatchSubscribers.get(
-    snapshot.matchId,
-  );
+export async function publishUnoMatchChange(matchId: string) {
+  const subscribers = getRealtimeState().unoMatchSubscribers.get(matchId);
 
-  if (!subscribers || subscribers.size === 0) {
-    return;
-  }
-
-  const payload = encodeEvent({
-    type: 'uno.match.snapshot',
-    snapshot,
-  });
-
-  for (const socket of subscribers) {
-    if (socket.readyState !== 1) {
-      subscribers.delete(socket);
-      continue;
-    }
-
-    socket.send(payload);
-  }
-
-  if (subscribers.size === 0) {
-    getRealtimeState().unoMatchSubscribers.delete(snapshot.matchId);
-  }
+  await Promise.all([...(subscribers ?? [])].map(sendLatestSnapshot));
 }
