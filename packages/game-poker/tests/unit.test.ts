@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createGameEngine } from '../../game-engine/src/index.ts';
+import {
+  createGameEngine,
+  createSeededRandom,
+} from '../../game-engine/src/index.ts';
 import {
   createPokerAdapter,
   createPokerBots,
@@ -10,6 +13,7 @@ import {
   parsePokerMove,
   parsePokerSetup,
   type PokerCard,
+  type PokerMove,
   type PokerState,
 } from '../src/index.ts';
 import type {
@@ -373,4 +377,118 @@ test('poker bots prefer check/call over folding', () => {
   });
 
   assert.equal(choice?.kind, 'call');
+});
+
+function move(playerId: string, kind: 'check' | 'call' | 'fold'): PokerMove {
+  return {
+    playerId,
+    kind,
+    createdAt: '2026-04-21T12:00:00.000Z',
+    payload: {},
+  };
+}
+
+function bet(playerId: string, amount: number): PokerMove {
+  return {
+    playerId,
+    kind: 'bet',
+    createdAt: '2026-04-21T12:00:00.000Z',
+    payload: { amount },
+  };
+}
+
+test('an all-in bet still has to be answered by the last player with chips', () => {
+  const state = adapter.applyMove(
+    createState({ stacks: { p1: 50, p2: 50 } }),
+    bet('p1', 50),
+  );
+
+  assert.equal(state.state.phase, 'preflop');
+  assert.equal(state.state.currentBet, 50);
+  assert.equal(state.activePlayerId, 'p2');
+  assert.deepEqual(
+    adapter.listLegalMoves(state).map((candidate) => candidate.kind),
+    ['fold', 'call'],
+  );
+});
+
+test('the board runs out to a showdown once nobody can bet anymore', () => {
+  let state = adapter.applyMove(
+    createState({
+      deck: [
+        card('2', 'clubs'),
+        card('7', 'diamonds'),
+        card('9', 'hearts'),
+        card('J', 'spades'),
+        card('4', 'clubs'),
+      ],
+      stacks: { p1: 50, p2: 50 },
+    }),
+    bet('p1', 50),
+  );
+  state = adapter.applyMove(state, move('p2', 'call'));
+
+  assert.equal(state.state.phase, 'complete');
+  assert.equal(state.state.communityCards.length, 5);
+  assert.deepEqual(state.state.winnerIds, ['p1']);
+  assert.deepEqual(state.state.stacks, { p1: 100, p2: 0 });
+});
+
+test('a split pot pays out every chip', () => {
+  let state = createState({
+    communityCards: [
+      card('A', 'clubs'),
+      card('K', 'diamonds'),
+      card('Q', 'hearts'),
+      card('J', 'spades'),
+      card('10', 'clubs'),
+    ],
+    deck: [],
+    hands: {
+      p1: [card('2', 'clubs'), card('3', 'clubs')],
+      p2: [card('4', 'diamonds'), card('5', 'diamonds')],
+    },
+    phase: 'river',
+    pot: 25,
+    stacks: { p1: 90, p2: 90 },
+  });
+  state = adapter.applyMove(state, move('p1', 'check'));
+  state = adapter.applyMove(state, move('p2', 'check'));
+
+  assert.deepEqual(state.state.winnerIds, ['p1', 'p2']);
+  assert.deepEqual(state.state.stacks, { p1: 103, p2: 102 });
+});
+
+test('seeded random hands always finish and conserve chips', () => {
+  const engine = createGameEngine(adapter);
+  const table = ['p1', 'p2', 'p3', 'p4'].map((playerId, index) => ({
+    playerId,
+    displayName: playerId,
+    seat: index + 1,
+  }));
+
+  for (let hand = 0; hand < 300; hand += 1) {
+    const random = createSeededRandom(`hand-${hand}`);
+    const seats = table.slice(0, 2 + (hand % 3));
+    let state = engine.startMatch({
+      matchId: `hand-${hand}`,
+      players: seats,
+      setup: { seed: hand },
+    });
+
+    while (!engine.finalize(state)) {
+      const { legalMoves } = engine.inspect(state);
+      assert.ok(legalMoves.length > 0, `hand ${hand} has no legal moves`);
+      state = engine.submitMove(
+        state,
+        legalMoves[Math.floor(random() * legalMoves.length)]!,
+      ).nextState;
+    }
+
+    assert.equal(
+      Object.values(state.state.stacks).reduce((sum, chips) => sum + chips, 0),
+      seats.length * defaultPokerRules.startingStack,
+      `hand ${hand} lost chips`,
+    );
+  }
 });
