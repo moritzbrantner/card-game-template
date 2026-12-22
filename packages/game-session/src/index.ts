@@ -259,19 +259,12 @@ function rebuildServerReplay<TSetup, TState, TMove extends GameMove, TEvent>(
 ) {
   const engine = createGameEngine(input.adapter);
   let currentState = cloneState(input.replay.initialState);
-  let history: MatchState<TState>[] = [cloneState(currentState)];
+  const history: MatchState<TState>[] = [cloneState(currentState)];
+  const acceptedMoves: MatchReplayAcceptedMove<TMove>[] = [];
   let matchResult = withAcceptedFinishedAt(
     engine.finalize(currentState),
     input.replay.startedAt,
   );
-  let replay = createMatchReplay<TState, TMove>({
-    startedAt: input.replay.startedAt,
-    initialState: cloneState(input.replay.initialState),
-    latestState: cloneState(currentState),
-    finishedAt: matchResult?.finishedAt ?? null,
-    metadata: cloneValue(input.replay.metadata),
-    result: cloneValue(matchResult),
-  });
 
   for (const acceptedMove of input.replay.acceptedMoves) {
     const submittedMove = canonicalizeAdapterMove(
@@ -281,26 +274,27 @@ function rebuildServerReplay<TSetup, TState, TMove extends GameMove, TEvent>(
     const transition = engine.submitMove(currentState, submittedMove);
 
     currentState = transition.nextState;
-    history = [...history, cloneState(transition.nextState)];
+    history.push(cloneState(transition.nextState));
     matchResult = withAcceptedFinishedAt(
       transition.result,
       acceptedMove.acceptedAt,
     );
-    replay = {
-      ...replay,
-      latestState: cloneState(transition.nextState),
-      acceptedMoves: [
-        ...replay.acceptedMoves,
-        {
-          sequence: acceptedMove.sequence,
-          acceptedAt: acceptedMove.acceptedAt,
-          move: cloneValue(submittedMove),
-        },
-      ],
-      finishedAt: matchResult?.finishedAt ?? null,
-      result: cloneValue(matchResult),
-    };
+    acceptedMoves.push({
+      sequence: acceptedMove.sequence,
+      acceptedAt: acceptedMove.acceptedAt,
+      move: cloneValue(submittedMove),
+    });
   }
+
+  const replay = createMatchReplay<TState, TMove>({
+    startedAt: input.replay.startedAt,
+    initialState: cloneState(input.replay.initialState),
+    latestState: cloneState(currentState),
+    acceptedMoves,
+    finishedAt: matchResult?.finishedAt ?? null,
+    metadata: cloneValue(input.replay.metadata),
+    result: cloneValue(matchResult),
+  });
 
   return {
     history,
@@ -537,11 +531,10 @@ function createServerSessionRuntime<
   now: () => string;
   participants: readonly PlayerProfile[];
   persistence?: ServerGameSessionPersistence<TState, TMove>;
-  startedAt: string;
-  initialState: MatchState<TState>;
-  acceptedMoves?: readonly MatchReplayAcceptedMove<TMove>[];
   persistInitialSnapshot: boolean;
-  replayMetadata: GameReplayMetadata | null;
+  progress: ReturnType<
+    typeof rebuildServerReplay<TSetup, TState, TMove, TEvent>
+  >;
 }): ServerGameSession<TState, TMove> {
   const engine = createGameEngine(input.adapter);
   const listeners = new Set<
@@ -549,20 +542,7 @@ function createServerSessionRuntime<
   >();
   const orderedParticipants = sortPlayersBySeat(input.participants);
 
-  let currentState = cloneState(input.initialState);
-  let history: MatchState<TState>[] = [cloneState(currentState)];
-  let matchResult = withAcceptedFinishedAt(
-    engine.finalize(currentState),
-    input.startedAt,
-  );
-  let replay = createMatchReplay<TState, TMove>({
-    startedAt: input.startedAt,
-    initialState: cloneState(input.initialState),
-    latestState: cloneState(currentState),
-    finishedAt: matchResult?.finishedAt ?? null,
-    metadata: cloneValue(input.replayMetadata),
-    result: cloneValue(matchResult),
-  });
+  let { history, match: currentState, matchResult, replay } = input.progress;
 
   function buildSnapshot(): ServerGameSessionSnapshot<TState, TMove> {
     const inspection = engine.inspect(currentState);
@@ -586,6 +566,10 @@ function createServerSessionRuntime<
   }
 
   function emit() {
+    if (listeners.size === 0 && !input.persistence) {
+      return;
+    }
+
     const snapshot = buildSnapshot();
 
     for (const listener of listeners) {
@@ -612,9 +596,10 @@ function createServerSessionRuntime<
       transition.result,
       acceptedMove.acceptedAt,
     );
+    // Readers only ever get a clone of the replay.
     replay = {
       ...replay,
-      latestState: cloneState(transition.nextState),
+      latestState: transition.nextState,
       acceptedMoves: [
         ...replay.acceptedMoves,
         {
@@ -626,10 +611,6 @@ function createServerSessionRuntime<
       finishedAt: matchResult?.finishedAt ?? null,
       result: cloneValue(matchResult),
     };
-  }
-
-  for (const acceptedMove of input.acceptedMoves ?? []) {
-    appendAcceptedMove(acceptedMove);
   }
 
   if (input.persistInitialSnapshot) {
@@ -668,10 +649,23 @@ export function verifyReplayIntegrity<
   TState,
   TMove extends GameMove,
   TEvent = never,
->(input: {
-  adapter: GameAdapter<TSetup, TState, TMove, TEvent>;
-  replay: MatchReplay<TState, TMove>;
-}): ReplayIntegrityCheck {
+>(
+  input: RebuildReplayInput<TSetup, TState, TMove, TEvent>,
+): ReplayIntegrityCheck {
+  const checked = rebuildVerifiedReplay(input);
+  return checked.ok ? { ok: true } : checked;
+}
+
+function rebuildVerifiedReplay<TSetup, TState, TMove extends GameMove, TEvent>(
+  input: RebuildReplayInput<TSetup, TState, TMove, TEvent>,
+):
+  | {
+      ok: true;
+      progress: ReturnType<
+        typeof rebuildServerReplay<TSetup, TState, TMove, TEvent>
+      >;
+    }
+  | Extract<ReplayIntegrityCheck, { ok: false }> {
   if (input.replay.metadata) {
     const expected = expectedReplayVersions(input.adapter);
 
@@ -717,12 +711,9 @@ export function verifyReplayIntegrity<
     }
   }
 
-  let rebuilt: {
-    history: MatchState<TState>[];
-    replay: MatchReplay<TState, TMove>;
-    match: MatchState<TState>;
-    matchResult: MatchResult | null;
-  };
+  let rebuilt: ReturnType<
+    typeof rebuildServerReplay<TSetup, TState, TMove, TEvent>
+  >;
 
   try {
     rebuilt = rebuildServerReplay(input);
@@ -764,7 +755,7 @@ export function verifyReplayIntegrity<
     };
   }
 
-  return { ok: true };
+  return { ok: true, progress: rebuilt };
 }
 
 export function createServerGameSession<
@@ -792,11 +783,18 @@ export function createServerGameSession<
     now,
     participants: orderedParticipants,
     persistence: input.persistence,
-    startedAt,
-    initialState,
     persistInitialSnapshot: true,
-    replayMetadata:
-      input.replayMetadata ?? createReplayMetadata(input.adapter, input.setup),
+    progress: rebuildServerReplay({
+      adapter: input.adapter,
+      replay: createMatchReplay<TState, TMove>({
+        startedAt,
+        initialState,
+        latestState: initialState,
+        metadata:
+          input.replayMetadata ??
+          createReplayMetadata(input.adapter, input.setup),
+      }),
+    }),
   });
 }
 
@@ -808,13 +806,13 @@ export function resumeServerGameSession<
 >(
   input: ResumeServerGameSessionInput<TSetup, TState, TMove, TEvent>,
 ): ServerGameSession<TState, TMove> {
-  const integrity = verifyReplayIntegrity({
+  const checked = rebuildVerifiedReplay({
     adapter: input.adapter,
     replay: input.replay,
   });
 
-  if (!integrity.ok) {
-    throw new Error(`Replay integrity check failed: ${integrity.reason}`);
+  if (!checked.ok) {
+    throw new Error(`Replay integrity check failed: ${checked.reason}`);
   }
 
   return createServerSessionRuntime({
@@ -822,10 +820,7 @@ export function resumeServerGameSession<
     now: input.now ?? (() => new Date().toISOString()),
     participants: input.participants,
     persistence: input.persistence,
-    startedAt: input.replay.startedAt,
-    initialState: input.replay.initialState,
-    acceptedMoves: input.replay.acceptedMoves,
     persistInitialSnapshot: false,
-    replayMetadata: input.replay.metadata,
+    progress: checked.progress,
   });
 }
