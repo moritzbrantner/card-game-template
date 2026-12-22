@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   MATCH_REPLAY_FORMAT_VERSION,
   createMatchReplay,
@@ -12,7 +14,6 @@ import {
   createPokerAdapter,
   getPokerExamplePreset,
   projectPokerPlayerView,
-  type PokerExamplePresetId,
   type PokerMove,
   type PokerPlayerView,
   type PokerSetup,
@@ -23,7 +24,6 @@ import {
   createTcgBots,
   getTcgExamplePreset,
   projectTcgPlayerView,
-  type TcgExamplePresetId,
   type TcgMove,
   type TcgPlayerView,
   type TcgSetup,
@@ -32,11 +32,8 @@ import {
 import {
   createUnoAdapter,
   getUnoExamplePreset,
-  projectUnoPlayerView,
   summarizeUnoReplay,
-  type UnoExamplePresetId,
   type UnoMove,
-  type UnoPlayerView,
   type UnoState,
   type UnoSetup,
 } from '@repo/game-uno';
@@ -77,10 +74,14 @@ import type {
   PersistedTcgMatchSummaryDto,
   PersistedTcgReplayDto,
   PersistedUnoMatchRecord,
-  PersistedUnoMatchSnapshotDto,
-  PersistedUnoMatchSummaryDto,
   PersistedUnoReplayDto,
 } from './contracts';
+import {
+  buildPersistedUnoMatchSnapshotDto,
+  buildPersistedUnoMatchSummaryDto,
+} from './uno-snapshot';
+
+export { buildPersistedUnoMatchSnapshotDto, buildPersistedUnoMatchSummaryDto };
 
 const unoAdapter = createUnoAdapter();
 const pokerAdapter = createPokerAdapter();
@@ -119,7 +120,7 @@ export function toSessionParticipants(
   }));
 }
 
-function getViewerPlayerId(
+export function getViewerPlayerId(
   participants: readonly GameMatchParticipantRecord[],
   identity: MatchOwnerIdentity,
 ) {
@@ -136,25 +137,6 @@ function createAnalysisRecord(
     generic: summarizeMatchReplay(replay),
     uno: summarizeUnoReplay(replay),
   };
-}
-
-function buildView(input: {
-  participants: readonly GameMatchParticipantRecord[];
-  state: PersistedUnoMatchRecord['latestState'];
-  matchResult: PersistedUnoMatchRecord['result'];
-  legalMoves: readonly UnoMove[];
-  selectedActorPlayerId: string | null;
-  viewerPlayerId: string | null;
-}): UnoPlayerView {
-  return projectUnoPlayerView({
-    legalMoves: input.legalMoves,
-    matchResult: input.matchResult,
-    participants: toSessionParticipants(input.participants),
-    pendingHotseatPlayerId: null,
-    selectedActorPlayerId: input.selectedActorPlayerId,
-    state: input.state,
-    viewerPlayerId: input.viewerPlayerId,
-  });
 }
 
 function buildPokerView(input: {
@@ -219,23 +201,6 @@ export function createReplayFromPersistedMatch<
   });
 }
 
-export function buildPersistedUnoMatchSummaryDto(
-  match: PersistedUnoMatchRecord,
-): PersistedUnoMatchSummaryDto {
-  return {
-    matchId: match.matchId,
-    gameId: 'uno-style',
-    status: match.status,
-    startedAt: match.startedAt,
-    finishedAt: match.finishedAt,
-    updatedAt: match.updatedAt,
-    participants: match.participants,
-    result: match.result,
-    analysis: match.analysis,
-    lastSequence: match.lastSequence,
-  };
-}
-
 export function buildPersistedPokerMatchSummaryDto(
   match: PersistedPokerMatchRecord,
 ): PersistedPokerMatchSummaryDto {
@@ -270,56 +235,6 @@ export function buildPersistedTcgMatchSummaryDto(
   };
 }
 
-export function buildPersistedUnoMatchSnapshotDto(
-  match: PersistedUnoMatchRecord,
-  identity: MatchOwnerIdentity,
-): PersistedUnoMatchSnapshotDto {
-  const viewerPlayerId = getViewerPlayerId(match.participants, identity);
-
-  if (match.status !== 'active') {
-    return {
-      ...buildPersistedUnoMatchSummaryDto(match),
-      executionMode: 'server-authoritative',
-      replayFormatVersion: match.replayFormatVersion,
-      match: match.latestState,
-      legalMoves: [],
-      selectedActorPlayerId: null,
-      view: buildView({
-        participants: match.participants,
-        state: match.latestState,
-        matchResult: match.result,
-        legalMoves: [],
-        selectedActorPlayerId: null,
-        viewerPlayerId,
-      }),
-    };
-  }
-
-  const session = resumeServerGameSession({
-    adapter: unoAdapter,
-    participants: toSessionParticipants(match.participants),
-    replay: createReplayFromPersistedMatch(match),
-  });
-  const snapshot = session.getSnapshot();
-
-  return {
-    ...buildPersistedUnoMatchSummaryDto(match),
-    executionMode: 'server-authoritative',
-    replayFormatVersion: match.replayFormatVersion,
-    match: snapshot.match,
-    legalMoves: snapshot.legalMoves,
-    selectedActorPlayerId: snapshot.selectedActorPlayerId,
-    view: buildView({
-      participants: match.participants,
-      state: snapshot.match,
-      matchResult: snapshot.matchResult,
-      legalMoves: snapshot.legalMoves,
-      selectedActorPlayerId: snapshot.selectedActorPlayerId,
-      viewerPlayerId,
-    }),
-  };
-}
-
 export function buildPersistedUnoReplayDto(
   match: PersistedUnoMatchRecord,
 ): PersistedUnoReplayDto {
@@ -346,8 +261,6 @@ export function buildPersistedPokerMatchSnapshotDto(
       ...buildPersistedPokerMatchSummaryDto(match),
       executionMode: 'server-authoritative',
       replayFormatVersion: match.replayFormatVersion,
-      match: match.latestState,
-      legalMoves: [],
       selectedActorPlayerId: null,
       view: buildPokerView({
         participants: match.participants,
@@ -371,8 +284,6 @@ export function buildPersistedPokerMatchSnapshotDto(
     ...buildPersistedPokerMatchSummaryDto(match),
     executionMode: 'server-authoritative',
     replayFormatVersion: match.replayFormatVersion,
-    match: snapshot.match,
-    legalMoves: snapshot.legalMoves,
     selectedActorPlayerId: snapshot.selectedActorPlayerId,
     view: buildPokerView({
       participants: match.participants,
@@ -416,8 +327,6 @@ export function buildPersistedTcgMatchSnapshotDto(
       ...buildPersistedTcgMatchSummaryDto(match),
       executionMode: 'server-authoritative',
       replayFormatVersion: match.replayFormatVersion,
-      match: match.latestState,
-      legalMoves: [],
       selectedActorPlayerId: null,
       view: buildTcgView({
         participants: match.participants,
@@ -441,8 +350,6 @@ export function buildPersistedTcgMatchSnapshotDto(
     ...buildPersistedTcgMatchSummaryDto(match),
     executionMode: 'server-authoritative',
     replayFormatVersion: match.replayFormatVersion,
-    match: snapshot.match,
-    legalMoves: snapshot.legalMoves,
     selectedActorPlayerId: snapshot.selectedActorPlayerId,
     view: buildTcgView({
       participants: match.participants,
@@ -632,40 +539,12 @@ export function buildTcgParticipants(input: {
   });
 }
 
-export function createUnoMatchSession(input: {
-  matchId: string;
-  identity: MatchOwnerIdentity;
-  fallbackDisplayName: string | null;
-  presetId: UnoExamplePresetId;
-  displayName?: string | null;
-  botAiProfiles?: readonly UnoBotAiProfile[];
-  now?: () => string;
-}) {
-  const participants = buildUnoParticipants({
-    identity: input.identity,
-    fallbackDisplayName: input.fallbackDisplayName,
-    matchInput: {
-      presetId: input.presetId,
-      displayName: input.displayName,
-    },
-  });
-  const sessionParticipants = toSessionParticipants(participants);
-  const session = createServerGameSession({
-    adapter: unoAdapter,
-    matchId: input.matchId,
-    participants: sessionParticipants,
-    setup: {
-      seed: input.matchId,
-    },
-    now: input.now,
-  });
-
-  processUnoBots(session, participants, input.botAiProfiles);
-
-  return {
-    participants,
-    session,
-  };
+/**
+ * The seed decides every hand and the draw pile, so it must stay on the server
+ * and must not follow from anything a player can see, such as the match id.
+ */
+export function createMatchSeed() {
+  return randomUUID();
 }
 
 export function createUnoMatchSessionFromParticipants(input: {
@@ -679,7 +558,7 @@ export function createUnoMatchSessionFromParticipants(input: {
     matchId: input.matchId,
     participants: toSessionParticipants(input.participants),
     setup: {
-      seed: input.matchId,
+      seed: createMatchSeed(),
     },
     now: input.now,
   });
@@ -688,42 +567,6 @@ export function createUnoMatchSessionFromParticipants(input: {
 
   return {
     participants: input.participants,
-    session,
-  };
-}
-
-export function createPokerMatchSession(input: {
-  matchId: string;
-  identity: MatchOwnerIdentity;
-  fallbackDisplayName: string | null;
-  presetId: PokerExamplePresetId;
-  displayName?: string | null;
-  botAiProfiles?: readonly PokerBotAiProfile[];
-  now?: () => string;
-}) {
-  const participants = buildPokerParticipants({
-    identity: input.identity,
-    fallbackDisplayName: input.fallbackDisplayName,
-    matchInput: {
-      presetId: input.presetId,
-      displayName: input.displayName,
-    },
-  });
-  const sessionParticipants = toSessionParticipants(participants);
-  const session = createServerGameSession({
-    adapter: pokerAdapter,
-    matchId: input.matchId,
-    participants: sessionParticipants,
-    setup: {
-      seed: input.matchId,
-    },
-    now: input.now,
-  });
-
-  processPokerBots(session, participants, input.botAiProfiles);
-
-  return {
-    participants,
     session,
   };
 }
@@ -739,70 +582,12 @@ export function createPokerMatchSessionFromParticipants(input: {
     matchId: input.matchId,
     participants: toSessionParticipants(input.participants),
     setup: {
-      seed: input.matchId,
+      seed: createMatchSeed(),
     },
     now: input.now,
   });
 
   processPokerBots(session, input.participants, input.botAiProfiles);
-
-  return {
-    participants: input.participants,
-    session,
-  };
-}
-
-export function createTcgMatchSession(input: {
-  matchId: string;
-  identity: MatchOwnerIdentity;
-  fallbackDisplayName: string | null;
-  presetId: TcgExamplePresetId;
-  displayName?: string | null;
-  now?: () => string;
-}) {
-  const participants = buildTcgParticipants({
-    identity: input.identity,
-    fallbackDisplayName: input.fallbackDisplayName,
-    matchInput: {
-      presetId: input.presetId,
-      displayName: input.displayName,
-    },
-  });
-  const sessionParticipants = toSessionParticipants(participants);
-  const session = createServerGameSession({
-    adapter: tcgAdapter,
-    matchId: input.matchId,
-    participants: sessionParticipants,
-    setup: {
-      seed: input.matchId,
-    },
-    now: input.now,
-  });
-
-  processTcgBots(session, participants);
-
-  return {
-    participants,
-    session,
-  };
-}
-
-export function createTcgMatchSessionFromParticipants(input: {
-  matchId: string;
-  participants: readonly GameMatchParticipantRecord[];
-  now?: () => string;
-}) {
-  const session = createServerGameSession({
-    adapter: tcgAdapter,
-    matchId: input.matchId,
-    participants: toSessionParticipants(input.participants),
-    setup: {
-      seed: input.matchId,
-    },
-    now: input.now,
-  });
-
-  processTcgBots(session, input.participants);
 
   return {
     participants: input.participants,
@@ -840,7 +625,7 @@ export function processUnoBots(
         legalMoves,
         playerId: activeParticipant.playerId,
         profile,
-        seed: snapshot.match.matchId,
+        seed: snapshot.match.state.seed,
         state: snapshot.match.state,
       }) ??
       legalMoves[0] ??
@@ -881,7 +666,7 @@ export function processPokerBots(
         legalMoves: snapshot.legalMoves,
         playerId: activeParticipant.playerId,
         profile,
-        seed: snapshot.match.matchId,
+        seed: snapshot.match.state.seed,
         state: snapshot.match.state,
       }) ??
       snapshot.legalMoves[0] ??
@@ -968,7 +753,10 @@ export function buildPersistedGameMatchRecord<
     replayFormatVersion: MATCH_REPLAY_FORMAT_VERSION,
     startedAt: replay.startedAt,
     finishedAt: input.finishedAt ?? replay.finishedAt,
-    updatedAt: input.finishedAt ?? replay.finishedAt ?? input.createdAt,
+    updatedAt:
+      input.finishedAt ??
+      replay.acceptedMoves.at(-1)?.acceptedAt ??
+      input.createdAt,
     createdAt: input.createdAt,
     createdBy: input.createdBy,
     initialState: replay.initialState,

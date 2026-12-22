@@ -397,13 +397,14 @@ export async function abandonGameMatch(
   db: DbExecutor,
   input: {
     matchId: string;
+    lastSequence: number;
     updatedAt: Date;
     finishedAt: Date;
     analysisJson: (typeof gameMatches.$inferInsert)['analysisJson'];
     resultJson: (typeof gameMatches.$inferInsert)['resultJson'];
   },
 ) {
-  await db
+  const updatedRows = await db
     .update(gameMatches)
     .set({
       status: 'abandoned',
@@ -412,5 +413,16 @@ export async function abandonGameMatch(
       analysisJson: input.analysisJson,
       resultJson: input.resultJson,
     })
-    .where(eq(gameMatches.id, input.matchId));
+    .where(
+      and(
+        eq(gameMatches.id, input.matchId),
+        eq(gameMatches.lastSequence, input.lastSequence),
+        eq(gameMatches.status, 'active'),
+      ),
+    )
+    .returning({ id: gameMatches.id });
+
+  if (updatedRows.length === 0) {
+    throw new StaleMatchProgressError(input.matchId);
+  }
 }

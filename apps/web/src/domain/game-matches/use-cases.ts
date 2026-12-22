@@ -60,7 +60,10 @@ import {
   getRegisteredGameRuntime,
   resumeRegisteredRuntimeSession,
 } from './runtime';
-import { buildPersistedUnoMatchSnapshotDto } from './service';
+import {
+  buildPersistedUnoMatchSnapshotDto,
+  getViewerPlayerId,
+} from './service';
 
 type MatchUseCaseError = {
   code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'CONFLICT';
@@ -76,11 +79,15 @@ function isoNow() {
   return new Date().toISOString();
 }
 
-function createAcceptedAtClock(initialTimestamp: string) {
-  const parsedInitialTimestamp = Date.parse(initialTimestamp);
-  let nextAcceptedAt = Number.isNaN(parsedInitialTimestamp)
-    ? Date.now()
-    : parsedInitialTimestamp;
+/**
+ * Accepted moves are stamped with server time. Replays need non-decreasing
+ * timestamps, so the clock never starts before the last accepted move.
+ */
+function createAcceptedAtClock(lastAcceptedAt: string | undefined) {
+  let nextAcceptedAt = Math.max(
+    Date.now(),
+    lastAcceptedAt ? Date.parse(lastAcceptedAt) : 0,
+  );
 
   return () => {
     const acceptedAt = new Date(nextAcceptedAt).toISOString();
@@ -108,6 +115,13 @@ function mapMissingRuntime() {
   return failure<MatchUseCaseError>({
     code: 'NOT_FOUND',
     message: 'Match not found.',
+  });
+}
+
+function mapStaleMatch() {
+  return failure<MatchUseCaseError>({
+    code: 'CONFLICT',
+    message: 'Match was updated by another request. Reload and try again.',
   });
 }
 
@@ -607,10 +621,22 @@ export async function submitGameMoveUseCase(
         });
       }
 
+      if (
+        move.playerId !==
+        getViewerPlayerId(persistedMatch.participants, identity)
+      ) {
+        throw failure<MatchUseCaseError>({
+          code: 'CONFLICT',
+          message: 'You can only submit moves for your own seat.',
+        });
+      }
+
       const serverSession = resumeRegisteredRuntimeSession({
         runtime,
         match: persistedMatch,
-        now: createAcceptedAtClock(move.createdAt),
+        now: createAcceptedAtClock(
+          persistedMatch.acceptedMoves.at(-1)?.acceptedAt,
+        ),
       });
 
       serverSession.submitMove(move);
@@ -655,10 +681,7 @@ export async function submitGameMoveUseCase(
     }
 
     if (error instanceof StaleMatchProgressError) {
-      return failure({
-        code: 'CONFLICT',
-        message: 'Match was updated by another request. Reload and try again.',
-      });
+      return mapStaleMatch();
     }
 
     if (
@@ -704,6 +727,14 @@ export async function getGameReplayUseCase(
 
   if (!match) {
     return mapMissingIdentity();
+  }
+
+  // A replay holds every hand and the shuffle seed.
+  if (match.status === 'active') {
+    return failure({
+      code: 'CONFLICT',
+      message: 'Replays are available once the match has ended.',
+    });
   }
 
   return success(runtime.buildReplayDto(match));
@@ -930,7 +961,7 @@ export async function abandonUnoMatchUseCase(
     return mapMissingIdentity();
   }
 
-  const result = await getDb().transaction(async (tx) => {
+  const abandon = getDb().transaction(async (tx) => {
     const persistedMatch = await loadOwnedGameMatch<PersistedUnoMatchRecord>(
       tx,
       resolvedIdentity.identity as MatchOwnerIdentity,
@@ -962,6 +993,7 @@ export async function abandonUnoMatchUseCase(
 
     await abandonGameMatch(tx, {
       matchId,
+      lastSequence: persistedMatch.lastSequence,
       updatedAt: new Date(finishedAt),
       finishedAt: new Date(finishedAt),
       analysisJson: abandonedMatch.analysis,
@@ -976,5 +1008,11 @@ export async function abandonUnoMatchUseCase(
     );
   });
 
-  return result;
+  return abandon.catch((error: unknown) => {
+    if (error instanceof StaleMatchProgressError) {
+      return mapStaleMatch();
+    }
+
+    throw error;
+  });
 }

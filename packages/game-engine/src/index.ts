@@ -14,7 +14,7 @@ import {
 } from '@repo/game-contracts';
 
 export const GAME_ENGINE_VERSION = 1;
-export const DEFAULT_RNG_VERSION = 'mulberry32-fnv1a-v1';
+export const DEFAULT_RNG_VERSION = 'sfc32-cyrb128-v1';
 
 export type StartMatchInput<TSetup> = {
   matchId: string;
@@ -220,32 +220,51 @@ export function createReplayMetadata<TSetup>(
   };
 }
 
-function hashSeed(seed: number | string): number {
-  if (typeof seed === 'number' && Number.isFinite(seed)) {
-    return seed >>> 0;
+/** cyrb128: spreads the seed over 128 bits of generator state. */
+function hashSeed(seed: number | string): [number, number, number, number] {
+  let h1 = 1779033703;
+  let h2 = 3144134277;
+  let h3 = 1013904242;
+  let h4 = 2773480762;
+
+  for (const character of `${seed}`) {
+    const code = character.codePointAt(0)!;
+    h1 = h2 ^ Math.imul(h1 ^ code, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ code, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ code, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ code, 2716044179);
   }
 
-  const text = `${seed}`;
-  let hash = 2166136261;
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4;
 
-  for (const character of text) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  return hash >>> 0;
+  return [h1, h2 ^ h1, h3 ^ h1, h4 ^ h1];
 }
 
+/**
+ * sfc32. The state is 128 bits wide so that nobody can find the seed of a
+ * running match by trying all of them against the cards they hold.
+ */
 export function createSeededRandom(seed: number | string) {
-  let state = hashSeed(seed) || 0x9e3779b9;
+  let [a, b, c, counter] = hashSeed(seed);
 
-  return function nextRandom() {
-    state += 0x6d2b79f5;
-    let next = state;
-    next = Math.imul(next ^ (next >>> 15), next | 1);
-    next ^= next + Math.imul(next ^ (next >>> 7), next | 61);
-    return ((next ^ (next >>> 14)) >>> 0) / 4294967296;
-  };
+  function nextRandom() {
+    const next = (((a + b) | 0) + counter) | 0;
+    counter = (counter + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (((c << 21) | (c >>> 11)) + next) | 0;
+    return (next >>> 0) / 4294967296;
+  }
+
+  for (let round = 0; round < 12; round += 1) {
+    nextRandom();
+  }
+
+  return nextRandom;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

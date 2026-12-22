@@ -40,6 +40,7 @@ import {
   buildPokerParticipants,
   buildTcgParticipants,
   buildUnoParticipants,
+  createMatchSeed,
   createReplayFromPersistedMatch,
   processPokerBots,
   processTcgBots,
@@ -63,7 +64,6 @@ type BuildParticipantsInput = {
 };
 
 type CreateSetupInput = {
-  matchId: string;
   input: unknown;
   participants: readonly GameMatchParticipantRecord[];
 };
@@ -122,7 +122,6 @@ function createRuntimeSession(input: {
     matchId: input.matchId,
     participants: toSessionParticipants(input.participants),
     setup: input.runtime.createSetup({
-      matchId: input.matchId,
       input: input.createInput,
       participants: input.participants,
     }),
@@ -179,7 +178,7 @@ export const registeredGameRuntimes = {
         fallbackDisplayName,
         matchInput: input as CreateUnoMatchInput,
       }),
-    createSetup: ({ matchId }) => ({ seed: matchId }),
+    createSetup: () => ({ seed: createMatchSeed() }),
     projectView: genericProjectView,
     buildAnalysis: genericBuildAnalysis,
     buildReplayDto: (match) => buildPersistedUnoReplayDto(match as never),
@@ -225,7 +224,7 @@ export const registeredGameRuntimes = {
         fallbackDisplayName,
         matchInput: input as CreatePokerMatchInput,
       }),
-    createSetup: ({ matchId }) => ({ seed: matchId }),
+    createSetup: () => ({ seed: createMatchSeed() }),
     projectView: genericProjectView,
     buildAnalysis: genericBuildAnalysis,
     buildReplayDto: (match) => buildPersistedPokerReplayDto(match as never),
@@ -267,7 +266,7 @@ export const registeredGameRuntimes = {
         fallbackDisplayName,
         matchInput: input as CreateTcgMatchInput,
       }),
-    createSetup: ({ matchId }) => ({ seed: matchId }),
+    createSetup: () => ({ seed: createMatchSeed() }),
     projectView: genericProjectView,
     buildAnalysis: genericBuildAnalysis,
     buildReplayDto: (match) => buildPersistedTcgReplayDto(match as never),

@@ -104,7 +104,7 @@ test('createMatchReplay preserves explicit replay metadata', () => {
     metadata: {
       engineVersion: 1,
       gameVersion: '1.0.0',
-      rngVersion: 'mulberry32-fnv1a-v1',
+      rngVersion: 'sfc32-cyrb128-v1',
       rulesetVersion: 'crazy-eights-v1',
       setup: {
         seed: 'match-metadata',
@@ -115,7 +115,7 @@ test('createMatchReplay preserves explicit replay metadata', () => {
   assert.deepEqual(replay.metadata, {
     engineVersion: 1,
     gameVersion: '1.0.0',
-    rngVersion: 'mulberry32-fnv1a-v1',
+    rngVersion: 'sfc32-cyrb128-v1',
     rulesetVersion: 'crazy-eights-v1',
     setup: {
       seed: 'match-metadata',

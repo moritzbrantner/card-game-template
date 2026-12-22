@@ -161,19 +161,6 @@ function createSnapshot(
     lastSequence: 0,
     executionMode: 'server-authoritative',
     replayFormatVersion: MATCH_REPLAY_FORMAT_VERSION,
-    match: {
-      activePlayerId: 'p1',
-      executionMode: 'server-authoritative',
-      gameId: 'uno-style',
-      matchId: 'match-uno-1',
-      players: [
-        { displayName: 'Alice', playerId: 'p1', seat: 0 },
-        { displayName: 'Bot Bravo', playerId: 'p2', seat: 1 },
-      ],
-      state: {} as PersistedUnoMatchSnapshotDto['match']['state'],
-      turn: 1,
-    },
-    legalMoves: [],
     selectedActorPlayerId: 'p1',
     view: {
       activeColor: 'red',

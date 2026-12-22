@@ -8,7 +8,10 @@ import next from 'next';
 
 import { getEnv } from '@/src/config/env';
 import { getDb } from '@/src/db/client';
-import { type PersistedUnoMatchRecord } from '@/src/domain/game-matches/contracts';
+import type {
+  MatchOwnerIdentity,
+  PersistedUnoMatchRecord,
+} from '@/src/domain/game-matches/contracts';
 import { subscribeToUnoMatch } from '@/src/domain/game-matches/realtime';
 import { loadOwnedGameMatch } from '@/src/domain/game-matches/repository';
 import { buildPersistedUnoMatchSnapshotDto } from '@/src/domain/game-matches/uno-snapshot';
@@ -161,6 +164,15 @@ function getMatchIdFromUrl(url: string | undefined) {
   return match?.[1] ?? null;
 }
 
+function loadUnoMatch(identity: MatchOwnerIdentity, matchId: string) {
+  return loadOwnedGameMatch<PersistedUnoMatchRecord>(
+    getDb(),
+    identity,
+    matchId,
+    { gameId: 'uno-style' },
+  );
+}
+
 async function authorizeMatchSocket(request: IncomingMessage) {
   const matchId = getMatchIdFromUrl(request.url);
 
@@ -189,21 +201,9 @@ async function authorizeMatchSocket(request: IncomingMessage) {
     return null;
   }
 
-  const match = await loadOwnedGameMatch<PersistedUnoMatchRecord>(
-    getDb(),
-    identity,
-    matchId,
-    { gameId: 'uno-style' },
-  );
+  const match = await loadUnoMatch(identity, matchId);
 
-  if (!match) {
-    return null;
-  }
-
-  return {
-    identity,
-    match,
-  };
+  return match ? { identity, matchId } : null;
 }
 
 const app = next({
@@ -239,19 +239,18 @@ async function main() {
 
         wsServer.handleUpgrade(request, socket, head, (webSocket) => {
           const unsubscribe = subscribeToUnoMatch(
-            authorized.match.matchId,
+            authorized.matchId,
             webSocket,
-          );
-          const snapshot = buildPersistedUnoMatchSnapshotDto(
-            authorized.match,
-            authorized.identity,
-          );
+            async () => {
+              const match = await loadUnoMatch(
+                authorized.identity,
+                authorized.matchId,
+              );
 
-          webSocket.send(
-            JSON.stringify({
-              type: 'uno.match.snapshot',
-              snapshot,
-            }),
+              return match
+                ? buildPersistedUnoMatchSnapshotDto(match, authorized.identity)
+                : null;
+            },
           );
 
           webSocket.on('close', () => {
