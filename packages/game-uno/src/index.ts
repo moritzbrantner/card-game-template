@@ -1162,7 +1162,7 @@ export function createUnoAdapter(): GameAdapter<
               lastEvent:
                 amount > 1
                   ? `${move.playerId} drew ${amount} cards`
-                  : `${move.playerId} drew ${drawnCard?.label ?? 'a card'}`,
+                  : `${move.playerId} drew a card`,
               pendingDrawAmount: 0,
               pendingDrawSource: null,
             },

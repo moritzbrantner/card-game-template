@@ -729,6 +729,14 @@ export async function getGameReplayUseCase(
     return mapMissingIdentity();
   }
 
+  // A replay holds every hand and the shuffle seed.
+  if (match.status === 'active') {
+    return failure({
+      code: 'CONFLICT',
+      message: 'Replays are available once the match has ended.',
+    });
+  }
+
   return success(runtime.buildReplayDto(match));
 }
 

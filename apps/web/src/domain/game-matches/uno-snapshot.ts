@@ -135,8 +135,6 @@ export function buildPersistedUnoMatchSnapshotDto(
       ...buildPersistedUnoMatchSummaryDto(match),
       executionMode: 'server-authoritative',
       replayFormatVersion: match.replayFormatVersion,
-      match: match.latestState,
-      legalMoves: [],
       selectedActorPlayerId: null,
       view: buildView({
         participants: match.participants,
@@ -160,8 +158,6 @@ export function buildPersistedUnoMatchSnapshotDto(
     ...buildPersistedUnoMatchSummaryDto(match),
     executionMode: 'server-authoritative',
     replayFormatVersion: match.replayFormatVersion,
-    match: snapshot.match,
-    legalMoves: snapshot.legalMoves,
     selectedActorPlayerId: snapshot.selectedActorPlayerId,
     view: buildView({
       participants: match.participants,
