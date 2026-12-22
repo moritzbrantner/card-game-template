@@ -392,14 +392,18 @@ function isBettingRoundComplete(
     .map((player) => player.playerId)
     .filter((playerId) => canAct(playerId, state));
 
+  // An all-in bettor can no longer act, but the bet still has to be answered.
+  if (
+    actingPlayerIds.some(
+      (playerId) => (state.betsThisRound[playerId] ?? 0) !== state.currentBet,
+    )
+  ) {
+    return false;
+  }
+
   return (
     actingPlayerIds.length <= 1 ||
-    (actingPlayerIds.every((playerId) =>
-      state.actedPlayerIds.includes(playerId),
-    ) &&
-      actingPlayerIds.every(
-        (playerId) => (state.betsThisRound[playerId] ?? 0) === state.currentBet,
-      ))
+    actingPlayerIds.every((playerId) => state.actedPlayerIds.includes(playerId))
   );
 }
 
@@ -622,9 +626,12 @@ function completeByShowdown(
     state.state.pot / Math.max(winnerIds.length, 1),
   );
   const stacks = { ...state.state.stacks };
+  let remainder = state.state.pot - winningShare * winnerIds.length;
 
   for (const winnerId of winnerIds) {
-    stacks[winnerId] = (stacks[winnerId] ?? 0) + winningShare;
+    const oddChip = Math.min(remainder, 1);
+    remainder -= oddChip;
+    stacks[winnerId] = (stacks[winnerId] ?? 0) + winningShare + oddChip;
   }
 
   return {
@@ -681,8 +688,7 @@ function advanceRound(
   }
 
   const revealed = revealForPhase(state.state.deck, state.state.phase);
-
-  return {
+  const nextRound: MatchState<PokerState> = {
     ...state,
     activePlayerId: nextEligiblePlayerId(
       state.players,
@@ -703,6 +709,11 @@ function advanceRound(
       phase: revealed.phase,
     },
   };
+
+  // With at most one player left to bet, deal the remaining streets at once.
+  return isBettingRoundComplete(nextRound.players, nextRound.state)
+    ? advanceRound(nextRound, lastActorId)
+    : nextRound;
 }
 
 function legalMovesForPlayer(
