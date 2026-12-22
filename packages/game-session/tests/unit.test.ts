@@ -408,7 +408,7 @@ test('server session records accepted moves and reconstructs replay history', ()
   assert.deepEqual(snapshot.replay.metadata, {
     engineVersion: 1,
     gameVersion: 'session-counter',
-    rngVersion: 'mulberry32-fnv1a-v1',
+    rngVersion: 'sfc32-cyrb128-v1',
     rulesetVersion: 'session-counter',
     setup: { target: 2 },
   });
@@ -423,7 +423,7 @@ test('server session accepts explicit replay metadata and preserves it on resume
     replayMetadata: {
       engineVersion: 1,
       gameVersion: 'session-counter',
-      rngVersion: 'mulberry32-fnv1a-v1',
+      rngVersion: 'sfc32-cyrb128-v1',
       rulesetVersion: 'session-counter',
       setup: { target: 2, preset: 'explicit' },
     },
@@ -441,7 +441,7 @@ test('server session accepts explicit replay metadata and preserves it on resume
   assert.deepEqual(resumed.getReplay().metadata, {
     engineVersion: 1,
     gameVersion: 'session-counter',
-    rngVersion: 'mulberry32-fnv1a-v1',
+    rngVersion: 'sfc32-cyrb128-v1',
     rulesetVersion: 'session-counter',
     setup: { target: 2, preset: 'explicit' },
   });

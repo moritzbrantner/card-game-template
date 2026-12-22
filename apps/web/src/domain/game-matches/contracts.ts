@@ -184,8 +184,6 @@ export type PersistedTcgMatchSummaryDto = PersistedGameMatchSummaryDto<
 export type PersistedUnoMatchSnapshotDto = PersistedUnoMatchSummaryDto & {
   executionMode: 'server-authoritative';
   replayFormatVersion: ReplayFormatVersion;
-  match: MatchState<UnoState>;
-  legalMoves: readonly UnoMove[];
   selectedActorPlayerId: string | null;
   view: UnoPlayerView;
 };
@@ -193,8 +191,6 @@ export type PersistedUnoMatchSnapshotDto = PersistedUnoMatchSummaryDto & {
 export type PersistedPokerMatchSnapshotDto = PersistedPokerMatchSummaryDto & {
   executionMode: 'server-authoritative';
   replayFormatVersion: ReplayFormatVersion;
-  match: MatchState<PokerState>;
-  legalMoves: readonly PokerMove[];
   selectedActorPlayerId: string | null;
   view: PokerPlayerView;
 };
@@ -202,8 +198,6 @@ export type PersistedPokerMatchSnapshotDto = PersistedPokerMatchSummaryDto & {
 export type PersistedTcgMatchSnapshotDto = PersistedTcgMatchSummaryDto & {
   executionMode: 'server-authoritative';
   replayFormatVersion: ReplayFormatVersion;
-  match: MatchState<TcgState>;
-  legalMoves: readonly TcgMove[];
   selectedActorPlayerId: string | null;
   view: TcgPlayerView;
 };

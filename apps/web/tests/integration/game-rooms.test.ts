@@ -397,4 +397,55 @@ describe('game rooms', () => {
 
     expect(room).toBeDefined();
   });
+
+  it('rejects a move submitted for another seated player', async () => {
+    async function as(guestId: string) {
+      vi.resetModules();
+      mockGuestIdentity(guestId, guestId);
+      return {
+        ...(await import('@/src/domain/game-rooms/use-cases')),
+        ...(await import('@/src/domain/game-matches/use-cases')),
+      };
+    }
+
+    const host = await as('guest-host');
+    const created = await host.createPrivateGameRoomUseCase(null, {
+      gameId: 'uno-style',
+      maxPlayers: 2,
+    });
+    if (!created.ok) {
+      throw new Error(created.error.message);
+    }
+    const { roomId } = created.data;
+
+    const joiner = await as('guest-joiner');
+    await joiner.joinPrivateGameRoomUseCase(null, roomId, {});
+    await joiner.setGameRoomReadyUseCase(null, roomId, { ready: true });
+
+    const hostAgain = await as('guest-host');
+    await hostAgain.setGameRoomReadyUseCase(null, roomId, { ready: true });
+    const started = await hostAgain.startGameRoomUseCase(null, roomId);
+    if (!started.ok) {
+      throw new Error(started.error.message);
+    }
+    const matchId = started.data.activeMatchId!;
+    const opening = await hostAgain.getUnoMatchSnapshotUseCase(null, matchId);
+    if (!opening.ok) {
+      throw new Error(opening.error.message);
+    }
+    const hostMove = opening.data.view.legalActions[0]!.move;
+
+    const joinerAgain = await as('guest-joiner');
+    expect(
+      await joinerAgain.submitUnoMoveUseCase(null, matchId, { move: hostMove }),
+    ).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: 'CONFLICT' }),
+    });
+
+    const hostLast = await as('guest-host');
+    expect(
+      await hostLast.submitUnoMoveUseCase(null, matchId, { move: hostMove }),
+    ).toEqual(expect.objectContaining({ ok: true }));
+  });
 });

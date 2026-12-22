@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { publishUnoMatchSnapshot } from '@/src/domain/game-matches/realtime';
+import { publishUnoMatchChange } from '@/src/domain/game-matches/realtime';
 import { submitUnoMoveUseCase } from '@/src/domain/game-matches/use-cases';
 import { problem, ProblemError } from '@/src/http/errors';
 import { createApiRoute } from '@/src/http/route';
@@ -40,7 +40,7 @@ export const POST = createApiRoute({
       );
     }
 
-    publishUnoMatchSnapshot(result.data);
+    void publishUnoMatchChange(result.data.matchId);
     return result.data;
   },
 });

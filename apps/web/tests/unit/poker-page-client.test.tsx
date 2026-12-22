@@ -70,57 +70,6 @@ function createSnapshot(overrides: Record<string, unknown> = {}) {
         turnsCompleted: 0,
       },
     },
-    match: {
-      matchId: 'match-poker-1',
-      gameId: 'texas-holdem',
-      activePlayerId: 'p1',
-      executionMode: 'server-authoritative',
-      turn: 1,
-      players: [
-        { playerId: 'p1', displayName: 'Alice' },
-        { playerId: 'p2', displayName: 'Caller Bot' },
-      ],
-      state: {
-        actedPlayerIds: [],
-        betsThisRound: {},
-        communityCards: [],
-        currentBet: 0,
-        deck: [],
-        foldedPlayerIds: [],
-        hands: {
-          p1: [
-            {
-              id: 'as',
-              label: 'A spades',
-              rank: 'A',
-              suit: 'spades',
-            },
-            {
-              id: 'kh',
-              label: 'K hearts',
-              rank: 'K',
-              suit: 'hearts',
-            },
-          ],
-          p2: [],
-        },
-        lastEvent: "Texas Hold'em hand started",
-        phase: 'preflop',
-        pot: 0,
-        rules: {
-          betSizes: [10, 20, 50],
-          startingStack: 100,
-        },
-        seed: 'match-poker-1',
-        showdown: null,
-        stacks: {
-          p1: 100,
-          p2: 100,
-        },
-        winnerIds: [],
-      },
-    },
-    legalMoves: [{ kind: 'check', playerId: 'p1', payload: {} }],
     selectedActorPlayerId: 'p1',
     view: {
       activePlayerId: 'p1',

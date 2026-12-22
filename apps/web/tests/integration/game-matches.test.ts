@@ -135,6 +135,7 @@ afterEach(async () => {
   await clearGameTables();
   vi.resetModules();
   vi.clearAllMocks();
+  vi.useRealTimers();
   vi.doUnmock('@/src/domain/game-matches/identity');
 });
 
@@ -279,7 +280,6 @@ describe('game matches', () => {
     }
 
     expect(created.data.gameId).toBe('texas-holdem');
-    expect(created.data.match.gameId).toBe('texas-holdem');
     expect(created.data.view.players[0]?.visibleCards).toHaveLength(2);
     expect(created.data.view.legalActions.length).toBeGreaterThan(0);
 
@@ -366,6 +366,11 @@ describe('game matches', () => {
       );
     }
 
+    await db
+      .update(gameMatches)
+      .set({ status: 'completed' })
+      .where(eq(gameMatches.id, created.data.matchId));
+
     const replay = await getPokerReplayUseCase(null, created.data.matchId);
 
     expect(replay).toEqual({
@@ -381,7 +386,7 @@ describe('game matches', () => {
             gameVersion: 'texas-holdem',
             rulesetVersion: 'texas-holdem',
             setup: expect.objectContaining({
-              seed: created.data.matchId,
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
             }),
           }),
         }),
@@ -413,7 +418,6 @@ describe('game matches', () => {
     }
 
     expect(created.data.gameId).toBe('arcane-duel');
-    expect(created.data.match.gameId).toBe('arcane-duel');
     expect(created.data.view.players).toHaveLength(2);
     expect(created.data.view.legalActions.length).toBeGreaterThan(0);
 
@@ -507,31 +511,6 @@ describe('game matches', () => {
     expect(match?.lastSequence).toBe(submitted.data.lastSequence);
     expect(moves).toHaveLength(submitted.data.lastSequence);
 
-    const replay = await getTcgReplayUseCase(null, created.data.matchId);
-
-    expect(replay).toEqual({
-      ok: true,
-      data: expect.objectContaining({
-        analysis: expect.objectContaining({
-          acceptedMoveCount: submitted.data.lastSequence,
-          gameId: 'arcane-duel',
-        }),
-        replay: expect.objectContaining({
-          gameId: 'arcane-duel',
-          metadata: expect.objectContaining({
-            gameVersion: 'arcane-duel',
-            rulesetVersion: 'arcane-duel',
-            setup: expect.objectContaining({
-              seed: created.data.matchId,
-            }),
-          }),
-        }),
-        summary: expect.objectContaining({
-          gameId: 'arcane-duel',
-        }),
-      }),
-    });
-
     const invalid = await submitTcgMoveUseCase(null, created.data.matchId, {
       move: {
         playerId: 'p1',
@@ -552,6 +531,31 @@ describe('game matches', () => {
       .update(gameMatches)
       .set({ status: 'completed' })
       .where(eq(gameMatches.id, created.data.matchId));
+
+    const replay = await getTcgReplayUseCase(null, created.data.matchId);
+
+    expect(replay).toEqual({
+      ok: true,
+      data: expect.objectContaining({
+        analysis: expect.objectContaining({
+          acceptedMoveCount: submitted.data.lastSequence,
+          gameId: 'arcane-duel',
+        }),
+        replay: expect.objectContaining({
+          gameId: 'arcane-duel',
+          metadata: expect.objectContaining({
+            gameVersion: 'arcane-duel',
+            rulesetVersion: 'arcane-duel',
+            setup: expect.objectContaining({
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
+            }),
+          }),
+        }),
+        summary: expect.objectContaining({
+          gameId: 'arcane-duel',
+        }),
+      }),
+    });
 
     const completedSubmit = await submitTcgMoveUseCase(
       null,
@@ -675,6 +679,10 @@ describe('game matches', () => {
         },
       ]);
 
+    vi.useFakeTimers({
+      now: new Date('2026-04-22T12:00:05.000Z'),
+      toFake: ['Date'],
+    });
     const submitted = await submitUnoMoveUseCase(null, matchId, {
       move: {
         playerId: 'p1',
@@ -1180,7 +1188,7 @@ describe('game matches', () => {
       submitted.data.analysis?.generic.acceptedMoveCount,
     );
     expect(match?.latestStateJson.turn).toBeGreaterThan(
-      created.data.match.turn,
+      match!.initialStateJson.turn,
     );
 
     const updates = await getUnoMatchRealtimeUseCase(
@@ -1367,6 +1375,10 @@ describe('game matches', () => {
       return;
     }
 
+    const [match] = await getDb()
+      .select()
+      .from(gameMatches)
+      .where(eq(gameMatches.id, created.data.matchId));
     const abandoned = await abandonUnoMatchUseCase(null, created.data.matchId);
     expect(abandoned).toEqual({
       ok: true,
@@ -1384,7 +1396,7 @@ describe('game matches', () => {
             gameVersion: '1.0.0',
             rulesetVersion: 'uno-style-v1',
             setup: expect.objectContaining({
-              seed: created.data.matchId,
+              seed: (match!.initialStateJson.state as { seed: string }).seed,
             }),
           }),
         }),
@@ -1393,5 +1405,113 @@ describe('game matches', () => {
         }),
       }),
     });
+  });
+});
+
+describe('online match turns', () => {
+  it('keeps accepting the moves the server offers across several turns', async () => {
+    mockGuestIdentity();
+    const { createUnoMatchUseCase, submitUnoMoveUseCase } =
+      await import('@/src/domain/game-matches/use-cases');
+    const created = await createUnoMatchUseCase(null, {
+      presetId: 'bot-duel',
+      displayName: 'Guest Player',
+    });
+
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+
+    let snapshot = created.data;
+
+    for (let turn = 0; turn < 5 && snapshot.status === 'active'; turn += 1) {
+      const submitted = await submitUnoMoveUseCase(null, snapshot.matchId, {
+        move: snapshot.view.legalActions[0]!.move,
+      });
+
+      expect(submitted).toEqual(expect.objectContaining({ ok: true }));
+      if (!submitted.ok) {
+        return;
+      }
+      snapshot = submitted.data;
+    }
+
+    expect(Date.parse(snapshot.updatedAt)).toBeGreaterThan(
+      Date.parse(created.data.updatedAt),
+    );
+  });
+
+  it('stamps accepted moves with server time instead of the client clock', async () => {
+    mockGuestIdentity();
+    const { createPokerMatchUseCase, submitPokerMoveUseCase } =
+      await import('@/src/domain/game-matches/use-cases');
+    const created = await createPokerMatchUseCase(null, {
+      presetId: 'heads-up',
+      displayName: 'Guest Player',
+    });
+
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+
+    const submitted = await submitPokerMoveUseCase(null, created.data.matchId, {
+      move: {
+        ...created.data.view.legalActions[0]!.move,
+        createdAt: '2999-01-01T00:00:00.000Z',
+      },
+    });
+
+    expect(submitted.ok).toBe(true);
+    const moves = await getDb()
+      .select()
+      .from(gameMatchMoves)
+      .where(eq(gameMatchMoves.matchId, created.data.matchId));
+
+    expect(
+      moves.every(
+        (move) => Math.abs(move.acceptedAt.getTime() - Date.now()) < 60_000,
+      ),
+    ).toBe(true);
+  });
+
+  it('does not abandon a match that moved on in the meantime', async () => {
+    mockGuestIdentity();
+    const { createUnoMatchUseCase } =
+      await import('@/src/domain/game-matches/use-cases');
+    const { abandonGameMatch, StaleMatchProgressError } =
+      await import('@/src/domain/game-matches/repository');
+    const created = await createUnoMatchUseCase(null, {
+      presetId: 'bot-duel',
+      displayName: 'Guest Player',
+    });
+
+    expect(created.ok).toBe(true);
+    if (!created.ok) {
+      return;
+    }
+
+    const db = getDb();
+    await db
+      .update(gameMatches)
+      .set({ status: 'completed' })
+      .where(eq(gameMatches.id, created.data.matchId));
+
+    await expect(
+      abandonGameMatch(db, {
+        matchId: created.data.matchId,
+        lastSequence: created.data.lastSequence,
+        updatedAt: new Date(),
+        finishedAt: new Date(),
+        analysisJson: null,
+        resultJson: null,
+      }),
+    ).rejects.toBeInstanceOf(StaleMatchProgressError);
+    const [match] = await db
+      .select()
+      .from(gameMatches)
+      .where(eq(gameMatches.id, created.data.matchId));
+    expect(match?.status).toBe('completed');
   });
 });
