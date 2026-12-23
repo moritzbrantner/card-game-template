@@ -1,61 +1,26 @@
-# Monorepo (Next.js + Expo + Electron) AGENTS Template
+# Turn-based game template
 
-Use this file as the default operating policy for this template folder.
+## Tests and validation
 
-## Test-First Quality Policy
+New behaviour ships with automated tests for the expected result and the edge cases that matter. While working, run the focused tests for what changed; before finishing, run the suite for the affected workspaces and the lint and type checks.
 
-For every new functionality:
+If a check cannot run here, say which command you tried, what stopped it, and the command to run instead.
 
-1. Add or update automated tests that validate expected behavior and key edge cases.
-2. Implement the functionality until tests pass.
-3. Run the full relevant test suite to detect regressions.
-4. Do not consider the task complete if tests for new behavior are missing.
+## Workspace boundaries
 
-## Minimum Validation on Each Change
+- Keep the boundary between apps and packages explicit, and the dependency graph free of cycles.
+- Put cross-platform business logic and typed contracts in shared packages, and platform adapters in the app that needs them.
+- When an interface changes, update the shared contract or type before the platform implementations.
 
-Always run, in this order when available:
+## Commands
 
-1. Fast targeted tests for changed behavior.
-2. Repository standard test command (full suite for impacted area).
-3. Lint/static checks if configured.
-
-If a check cannot run because of environment limitations, explicitly report:
-
-- command attempted,
-- limitation encountered,
-- risk assessment,
-- next command the user can run locally.
-
-## Definition of Done
-
-A task is done only if all are true:
-
-- new functionality has automated tests,
-- relevant tests/checks pass,
-- changes are documented in the final summary.
-
-## Template-Specific Guidance
-
-## Project Focus
-
-- Keep workspace boundaries explicit (apps vs packages).
-- Prefer shared packages for cross-platform business logic and typed contracts.
-- Isolate platform-specific adapters in each app.
-
-## Implementation Priorities
-
-1. Identify impacted workspaces and shared packages first.
-2. Update contracts/types before platform implementations when interfaces change.
-3. Run targeted checks per changed workspace, then monorepo-level checks.
-4. Keep dependency graph healthy (no accidental circular dependencies).
-
-## Useful Validation Commands
-
-- `bun run test` (Vitest)
+- `bun run test:unit`: unit tests (Vitest)
+- `bun run test:integration`: integration tests
+- `bun run test:e2e`: Playwright end-to-end tests
+- `bun run test`: all three, in that order
 - `bun run lint`
 - `bun run typecheck`
 - `bun run build`
-- `bunx playwright test` (e2e)
 
 <!-- BEGIN:turborepo-agent-rules -->
 
