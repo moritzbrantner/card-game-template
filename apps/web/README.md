@@ -106,7 +106,7 @@ The GitHub Pages workflow uses Bun end to end. It builds the static export, runs
 
 ## Further docs
 
-- [ARCHITECTURE.md](/home/moenarch/moritzbrantner/next-template/ARCHITECTURE.md)
-- [docs/platform-layout.md](/home/moenarch/moritzbrantner/next-template/docs/platform-layout.md)
-- [docs/adding-an-app-pack.md](/home/moenarch/moritzbrantner/next-template/docs/adding-an-app-pack.md)
-- [docs/releasing-packages.md](/home/moenarch/moritzbrantner/next-template/docs/releasing-packages.md)
+- [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [docs/platform-layout.md](./docs/platform-layout.md)
+- [docs/adding-an-app-pack.md](./docs/adding-an-app-pack.md)
+- [docs/releasing-packages.md](./docs/releasing-packages.md)
