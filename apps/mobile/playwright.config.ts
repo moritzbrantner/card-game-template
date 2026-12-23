@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: {
     command: 'bun run test:e2e:serve',
     port: 4002,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120000,
   },
   projects: [

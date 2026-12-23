@@ -6,7 +6,7 @@ This repository now uses direct branch promotion instead of promotion pull reque
 
 - Removed `peter-evans/create-pull-request` based promotion jobs.
 - Removed all `auto-promote/*` branch creation and auto-merge behavior.
-- Replaced the branch-specific promotion logic with one reusable workflow at [`.github/workflows/snapshot-stage.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/snapshot-stage.yml).
+- Replaced the branch-specific promotion logic with one reusable workflow at [`.github/workflows/snapshot-stage.yml`](./.github/workflows/snapshot-stage.yml).
 - Kept the existing branch order, but promotion now updates the target snapshot branch ref directly to the exact commit that just passed.
 
 ## New Branch Flow
@@ -57,8 +57,8 @@ If snapshot branches are protected from all direct updates, the promotion job wi
 
 ## Workflow Files
 
-- [`.github/workflows/develop.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/develop.yml) now triggers the reusable workflow for `develop -> nightly`.
-- [`.github/workflows/nightly.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/nightly.yml) now triggers the reusable workflow for `nightly -> beta`.
-- [`.github/workflows/beta.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/beta.yml) now triggers the reusable workflow for `beta -> staging`.
-- [`.github/workflows/staging.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/staging.yml) now triggers the reusable workflow for `staging` only.
-- [`.github/workflows/snapshot-stage.yml`](/home/moenarch/moritzbrantner/monorepo/.github/workflows/snapshot-stage.yml) contains the shared stage test logic and direct promotion step.
+- [`.github/workflows/develop.yml`](./.github/workflows/develop.yml) now triggers the reusable workflow for `develop -> nightly`.
+- [`.github/workflows/nightly.yml`](./.github/workflows/nightly.yml) now triggers the reusable workflow for `nightly -> beta`.
+- [`.github/workflows/beta.yml`](./.github/workflows/beta.yml) now triggers the reusable workflow for `beta -> staging`.
+- [`.github/workflows/staging.yml`](./.github/workflows/staging.yml) now triggers the reusable workflow for `staging` only.
+- [`.github/workflows/snapshot-stage.yml`](./.github/workflows/snapshot-stage.yml) contains the shared stage test logic and direct promotion step.
