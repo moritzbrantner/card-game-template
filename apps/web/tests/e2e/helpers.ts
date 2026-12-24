@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { TEST_USERS } from '@/src/testing/test-users';
 
-const DEFAULT_MAILPIT_BASE_URL = 'http://127.0.0.1:8025';
+const DEFAULT_MAILPIT_BASE_URL = 'http://127.0.0.1:8029';
 const DEFAULT_E2E_BASE_URL = 'http://127.0.0.1:3006';
 const DEFAULT_INTERNAL_CRON_SECRET = 'e2e-internal-cron-secret';
 

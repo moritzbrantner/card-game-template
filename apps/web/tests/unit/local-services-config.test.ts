@@ -54,11 +54,11 @@ describe('local service configuration', () => {
   it('documents the ephemeral test database defaults in .env.e2e.example', () => {
     const env = parseEnvExample(readAppFile('.env.e2e.example'));
 
-    expect(env.get('POSTGRES_PORT')).toBe('55435');
-    expect(env.get('TEST_POSTGRES_PORT')).toBe('55435');
+    expect(env.get('POSTGRES_PORT')).toBe('55437');
+    expect(env.get('TEST_POSTGRES_PORT')).toBe('55437');
     expect(env.get('E2E_MANAGED_DATABASE')).toBe('1');
     expect(env.get('DATABASE_URL')).toBe(
-      'postgresql://postgres:postgres@127.0.0.1:55435/next_template?schema=public',
+      'postgresql://postgres:postgres@127.0.0.1:55437/next_template?schema=public',
     );
   });
 
@@ -71,7 +71,7 @@ describe('local service configuration', () => {
     expect(compose).toContain('postgres-test:');
     expect(compose).toContain('${POSTGRES_PORT:-55433}:5432');
     expect(compose).toContain('${DEV_DB_PORT:-55435}:5432');
-    expect(compose).toContain('${TEST_POSTGRES_PORT:-55435}:5432');
+    expect(compose).toContain('${TEST_POSTGRES_PORT:-55437}:5432');
     expect(compose).toContain('network_mode: host');
     expect(compose).toContain('/var/lib/postgresql/data:rw');
   });

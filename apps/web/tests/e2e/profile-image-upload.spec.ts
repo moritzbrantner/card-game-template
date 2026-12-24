@@ -81,7 +81,7 @@ test.describe('profile image uploads', () => {
 
     const privateImageState = await readImageState(privateProfileImage);
     expect(privateImageState.src).toMatch(
-      /^http:\/\/127\.0\.0\.1:9000\/profile-images\/profile-images\//,
+      /^http:\/\/127\.0\.0\.1:9002\/profile-images\/profile-images\//,
     );
 
     const uploadedImageResponse = await page.request.get(privateImageState.src);

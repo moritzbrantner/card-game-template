@@ -17,7 +17,7 @@ The web app contains the backend: accounts, API routes, matches, rooms, and the 
 | Database       | Accounts, profiles, rooms, match records, results, job outbox | PostgreSQL, schema in `apps/web/src/db`                   |
 | Outbox worker  | Queued mail and announcements                                 | `bun run jobs:work` in `apps/web`, or the cron endpoint   |
 | Mail           | Account lifecycle mail                                        | Written to the console by default, Mailpit in development |
-| Object storage | Profile images                                                | Any S3-compatible store, MinIO in development             |
+| Object storage | Profile images                                                | Any S3-compatible store, RustFS in development            |
 
 ## Data that must persist
 

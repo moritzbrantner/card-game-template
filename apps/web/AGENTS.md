@@ -2,7 +2,7 @@
 
 ## Docker And Codex/T3 Cleanup
 
-This project uses Docker services for local development or tests: `postgres mailpit minio`.
+This project uses Docker services for local development or tests: `postgres mailpit rustfs`.
 
 Standard commands:
 
