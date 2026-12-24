@@ -14,7 +14,6 @@ import { createMatchReplay, summarizeMatchReplay } from '@repo/game-contracts';
 import type { GameAdapter } from '@repo/game-engine';
 import { createGameEngine, createReplayMetadata } from '@repo/game-engine';
 
-import { cloneState, cloneValue } from './clone.ts';
 import { sortPlayersBySeat } from './participants.ts';
 import {
   canonicalizeAdapterMove,
@@ -114,7 +113,7 @@ function createServerSessionRuntime<
       match: currentState,
       matchResult,
       participants: orderedParticipants,
-      replay: cloneValue(replay),
+      replay: structuredClone(replay),
       selectedActorPlayerId,
     };
   }
@@ -149,7 +148,7 @@ function createServerSessionRuntime<
     const transition = engine.submitMove(currentState, submittedMove);
 
     currentState = transition.nextState;
-    history = [...history, cloneState(transition.nextState)];
+    history = [...history, structuredClone(transition.nextState)];
     matchResult = withAcceptedFinishedAt(
       transition.result,
       acceptedMove.acceptedAt,
@@ -163,11 +162,11 @@ function createServerSessionRuntime<
         {
           sequence: acceptedMove.sequence,
           acceptedAt: acceptedMove.acceptedAt,
-          move: cloneValue(submittedMove),
+          move: structuredClone(submittedMove),
         },
       ],
       finishedAt: matchResult?.finishedAt ?? null,
-      result: cloneValue(matchResult),
+      result: structuredClone(matchResult),
     };
   }
 
@@ -180,7 +179,7 @@ function createServerSessionRuntime<
       return summarizeMatchReplay(replay);
     },
     getReplay() {
-      return cloneValue(replay);
+      return structuredClone(replay);
     },
     getSnapshot() {
       return buildSnapshot();

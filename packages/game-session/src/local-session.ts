@@ -8,7 +8,6 @@ import type {
 import type { GameAdapter } from '@repo/game-engine';
 import { createGameEngine } from '@repo/game-engine';
 
-import { cloneState } from './clone.ts';
 import type { SessionParticipant } from './participants.ts';
 import { sortPlayersBySeat } from './participants.ts';
 
@@ -107,7 +106,7 @@ export function createLocalGameSession<
     setup: input.setup,
     executionMode: input.executionMode,
   });
-  let history: MatchState<TState>[] = [cloneState(currentState)];
+  let history: MatchState<TState>[] = [structuredClone(currentState)];
   let matchResult = engine.finalize(currentState);
   let viewerPlayerId: PlayerId | null = null;
   let pendingHotseatPlayerId: PlayerId | null = null;
@@ -199,7 +198,7 @@ export function createLocalGameSession<
 
   function pushTransition(transition: ReturnType<typeof engine.submitMove>) {
     currentState = transition.nextState;
-    history = [...history, cloneState(transition.nextState)];
+    history = [...history, structuredClone(transition.nextState)];
     matchResult = transition.result;
     alignViewer();
   }
@@ -247,7 +246,7 @@ export function createLocalGameSession<
       setup: input.setup,
       executionMode: input.executionMode,
     });
-    history = [cloneState(currentState)];
+    history = [structuredClone(currentState)];
     matchResult = engine.finalize(currentState);
     viewerPlayerId = null;
     pendingHotseatPlayerId = null;

@@ -1,9 +1,13 @@
-import type { PlayerId, PlayerProfile } from '@repo/game-contracts';
+import type { MatchState, PlayerId, PlayerProfile } from '@repo/game-contracts';
 
 import { COLORS } from './cards.ts';
 import { getTopDiscard } from './match-state.ts';
 import { createUnoPlayPayload } from './parsing.ts';
-import type { UnoCard, UnoPlayCardMove, UnoState } from './types.ts';
+import type { UnoCard, UnoMove, UnoPlayCardMove, UnoState } from './types.ts';
+
+export function isUnoPlayCardMove(move: UnoMove): move is UnoPlayCardMove {
+  return move.kind === 'play-card';
+}
 
 function matchesCurrentDiscard(card: UnoCard, state: UnoState): boolean {
   const topDiscard = getTopDiscard(state);
@@ -23,7 +27,7 @@ function matchesCurrentDiscard(card: UnoCard, state: UnoState): boolean {
   return card.kind !== 'number' && card.kind === topDiscard.kind;
 }
 
-export function matchesExactFace(card: UnoCard, otherCard: UnoCard): boolean {
+function matchesExactFace(card: UnoCard, otherCard: UnoCard): boolean {
   return (
     card.color === otherCard.color &&
     card.kind === otherCard.kind &&
@@ -81,7 +85,7 @@ export function getPlayableCards(
   });
 }
 
-export function createPlayCardMoves(
+function createPlayCardMoves(
   state: UnoState,
   playerId: PlayerId,
   card: UnoCard,
@@ -125,4 +129,76 @@ export function createPlayCardMoves(
   }
 
   return moves;
+}
+
+export function listUnoLegalMoves(
+  state: MatchState<UnoState>,
+): readonly UnoMove[] {
+  if (state.state.winnerPlayerId) {
+    return [];
+  }
+
+  const legalMoves: UnoMove[] = [];
+  const activePlayerId = state.activePlayerId;
+  const activePlayableCards = getPlayableCards(state.state, activePlayerId);
+
+  for (const card of activePlayableCards) {
+    legalMoves.push(
+      ...createPlayCardMoves(state.state, activePlayerId, card, state.players),
+    );
+  }
+
+  if (state.state.pendingDrawAmount > 0) {
+    legalMoves.push({
+      playerId: activePlayerId,
+      kind: 'draw-card',
+      createdAt: '2026-04-17T12:00:00.000Z',
+      payload: {},
+    });
+  } else if (state.state.drawnCardThisTurnId) {
+    legalMoves.push({
+      playerId: activePlayerId,
+      kind: 'pass',
+      createdAt: '2026-04-17T12:00:00.000Z',
+      payload: {},
+    });
+  } else if (activePlayableCards.length === 0) {
+    legalMoves.push({
+      playerId: activePlayerId,
+      kind: 'draw-card',
+      createdAt: '2026-04-17T12:00:00.000Z',
+      payload: {},
+    });
+  }
+
+  if (
+    state.state.rules.jumpIn &&
+    state.state.pendingDrawAmount === 0 &&
+    !state.state.drawnCardThisTurnId
+  ) {
+    const topDiscard = getTopDiscard(state.state);
+
+    for (const player of state.players) {
+      if (player.playerId === activePlayerId) {
+        continue;
+      }
+
+      for (const card of state.state.hands[player.playerId] ?? []) {
+        if (!matchesExactFace(card, topDiscard)) {
+          continue;
+        }
+
+        legalMoves.push(
+          ...createPlayCardMoves(
+            state.state,
+            player.playerId,
+            card,
+            state.players,
+          ),
+        );
+      }
+    }
+  }
+
+  return legalMoves;
 }

@@ -4,6 +4,7 @@ import type {
   SessionParticipant,
 } from '@repo/game-session';
 
+import { isUnoPlayCardMove } from './moves.ts';
 import type {
   UnoCard,
   UnoColor,
@@ -51,10 +52,6 @@ function describeMove(
   }
 
   return fragments.join(' • ');
-}
-
-function isUnoPlayCardMove(move: UnoMove): move is UnoPlayCardMove {
-  return move.kind === 'play-card';
 }
 
 function getDirectPlayActionsForCard(

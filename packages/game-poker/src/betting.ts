@@ -8,31 +8,6 @@ import type {
   PokerState,
 } from './types.ts';
 
-function _nextPlayerId(
-  players: readonly PlayerProfile[],
-  currentPlayerId: PlayerId,
-): PlayerId {
-  const activePlayers = players.filter(
-    (player) => player.playerId !== currentPlayerId,
-  );
-  const currentIndex = players.findIndex(
-    (player) => player.playerId === currentPlayerId,
-  );
-
-  for (let offset = 1; offset <= players.length; offset += 1) {
-    const candidate =
-      players[(currentIndex + offset + players.length) % players.length]!;
-
-    if (
-      activePlayers.some((player) => player.playerId === candidate.playerId)
-    ) {
-      return candidate.playerId;
-    }
-  }
-
-  return currentPlayerId;
-}
-
 function nextEligiblePlayerId(
   players: readonly PlayerProfile[],
   state: PokerState,

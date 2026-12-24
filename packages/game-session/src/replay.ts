@@ -13,8 +13,6 @@ import {
   DEFAULT_RNG_VERSION,
 } from '@repo/game-engine';
 
-import { cloneState, cloneValue } from './clone.ts';
-
 function isSerializableDeepEqual(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) {
     return true;
@@ -112,8 +110,8 @@ export function rebuildServerReplay<
   TEvent,
 >(input: RebuildReplayInput<TSetup, TState, TMove, TEvent>) {
   const engine = createGameEngine(input.adapter);
-  let currentState = cloneState(input.replay.initialState);
-  const history: MatchState<TState>[] = [cloneState(currentState)];
+  let currentState = structuredClone(input.replay.initialState);
+  const history: MatchState<TState>[] = [structuredClone(currentState)];
   const acceptedMoves: MatchReplayAcceptedMove<TMove>[] = [];
   let matchResult = withAcceptedFinishedAt(
     engine.finalize(currentState),
@@ -128,7 +126,7 @@ export function rebuildServerReplay<
     const transition = engine.submitMove(currentState, submittedMove);
 
     currentState = transition.nextState;
-    history.push(cloneState(transition.nextState));
+    history.push(structuredClone(transition.nextState));
     matchResult = withAcceptedFinishedAt(
       transition.result,
       acceptedMove.acceptedAt,
@@ -136,18 +134,18 @@ export function rebuildServerReplay<
     acceptedMoves.push({
       sequence: acceptedMove.sequence,
       acceptedAt: acceptedMove.acceptedAt,
-      move: cloneValue(submittedMove),
+      move: structuredClone(submittedMove),
     });
   }
 
   const replay = createMatchReplay<TState, TMove>({
     startedAt: input.replay.startedAt,
-    initialState: cloneState(input.replay.initialState),
-    latestState: cloneState(currentState),
+    initialState: structuredClone(input.replay.initialState),
+    latestState: structuredClone(currentState),
     acceptedMoves,
     finishedAt: matchResult?.finishedAt ?? null,
-    metadata: cloneValue(input.replay.metadata),
-    result: cloneValue(matchResult),
+    metadata: structuredClone(input.replay.metadata),
+    result: structuredClone(matchResult),
   });
 
   return {
