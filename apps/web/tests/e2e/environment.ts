@@ -46,8 +46,7 @@ export function createE2EEnvironment(baseURL = getE2EBaseURL()) {
     E2E_MANAGED_DATABASE: process.env.E2E_MANAGED_DATABASE ?? '1',
     POSTGRES_PORT: process.env.POSTGRES_PORT ?? getComposePostgresPort(),
     S3_API_PORT: storageApiPort,
-    S3_CONSOLE_PORT:
-      process.env.S3_CONSOLE_PORT ?? DEFAULT_S3_CONSOLE_PORT,
+    S3_CONSOLE_PORT: process.env.S3_CONSOLE_PORT ?? DEFAULT_S3_CONSOLE_PORT,
     S3_ROOT_USER: storageRootUser,
     S3_ROOT_PASSWORD: storageRootPassword,
     S3_BUCKET: storageBucket,
