@@ -7,8 +7,8 @@ const port = Number(new URL(baseURL).port);
 
 export default defineConfig({
   tsconfig: './playwright.tsconfig.json',
-  globalSetup: './tests/e2e/global-setup.cts',
-  globalTeardown: './tests/e2e/global-teardown.cts',
+  globalSetup: './tests/e2e/global-setup.ts',
+  globalTeardown: './tests/e2e/global-teardown.ts',
   testDir: 'tests/e2e',
   timeout: 120_000,
   workers: 1,

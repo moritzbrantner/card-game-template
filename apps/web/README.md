@@ -73,6 +73,8 @@ bun run checks:main
 - `checks:beta`: nightly checks plus integration tests
 - `checks:main`: beta checks plus database check, production build, and e2e setup/tests
 
+The e2e tests use Google Chrome. Install it once with `bunx playwright install chrome`.
+
 Workspace package commands are also available directly:
 
 ```bash
