@@ -1,6 +1,6 @@
 # Architecture
 
-This repository is intended to become a reusable platform for deterministic turn-based games across web, desktop, and mobile.
+This repository is a reusable platform for deterministic turn-based games across web, desktop, and mobile.
 
 It remains a starter template, so the architecture still needs to preserve the thin-template boundary and the extraction path for long-lived shared packages.
 
@@ -31,11 +31,11 @@ Browser client for account-based play, onboarding, lobbies, match history, and g
 
 ### `apps/mobile`
 
-Mobile client with the same core gameplay features, adapted for touch interactions and mobile authentication/session handling.
+Mobile client for local play, adapted for touch interactions. The typed client for online matches in `lib/online-game-client.ts` is not connected to a screen or a server address yet.
 
 ### `apps/desktop`
 
-Desktop client for larger-screen play, local sessions, and multiplayer access with the same shared domain logic.
+Desktop client for local play. `src/renderer.ts` routes between the screens, `src/games` holds the game tables, `src/screens` everything else. The typed client for online matches in `src/platform/online` is not connected to a screen or a server address yet.
 
 #### `apps/web/packages/*`
 
@@ -47,15 +47,21 @@ Internal Electron platform modules for commands, persistence, documents, prefere
 
 ### `packages/*`
 
-Shared packages should carry the reusable platform logic. The intended package split is:
+Shared packages carry the reusable platform logic:
 
-- `game-contracts`: shared types for cards, moves, turns, players, rooms, and results
-- `game-engine`: deterministic serial turn engine that can run locally or on the server
+- `game-contracts`: shared types for moves, turns, players, matches, replays, and results
+- `game-engine`: deterministic serial turn engine that runs locally or on the server
 - `card-kit`: card-specific identities, visibility helpers, stack helpers, and deck utilities layered on top of the generic engine
+- `game-uno`, `game-poker`, `game-tcg`, `game-phase-10`, `game-tic-tac-toe`: the rules of one game each, with its adapter, presets, player view, and bots
+- `game-session`: local sessions with hotseat and bots, and server-authoritative sessions that rebuild a match from its replay
 - `game-catalog`: registration of supported games and their metadata
-- `multiplayer`: room and synchronization abstractions used by clients and server adapters
-- `auth`: account/session contracts and shared client helpers
+- `multiplayer-contract`: room, match event, and online API types used by clients and server
+- `auth-contract`: account and session types
+- `game-server-bridge`: encoding of the external simulation protocol of `game-server`
+- `game-fixtures`: recorded matches that the packages and the bridge are checked against
 - `ui`: cross-platform presentation primitives where reuse is worth it
+
+In a game package `index.ts` only lists the public names. The rules live in modules such as `match-state.ts`, `moves.ts`, `view.ts`, and `bot.ts`.
 
 ### `templates/platform-packages/*`
 
@@ -96,13 +102,17 @@ This scaffold remains the extraction path for packages that outgrow this reposit
 6. State updates are broadcast to connected clients when online.
 7. Final results are persisted to player history when the match ends.
 
-## Recommended implementation order
+## Server-authoritative matches in the web app
 
-1. define shared contracts
-2. implement the portable game engine
-3. add a server-authoritative multiplayer path
-4. connect account and result persistence
-5. add sample games from simple to complex
+`apps/web/src/domain/game-matches` holds everything about a stored match:
+
+- `registry.ts`: the games that can be stored, each with its adapter and player view
+- `runtime.ts`: what each game adds for play: move parsing, seats of a preset, and bots
+- `match-session.ts`: starts a match and advances it by one move, including the bot turns
+- `match-record.ts`: the stored form of a match and its database rows
+- `match-dto.ts`: what leaves the server. The snapshot is the only form for running matches and shows one player's view
+
+Rooms (`apps/web/src/domain/game-rooms`), the HTTP routes, and the WebSocket server (`apps/web/scripts/next-websocket-server.ts`) use these modules and build no snapshots of their own.
 
 ## App manifest contract
 

@@ -10,7 +10,7 @@ The web app persists server-authoritative game matches for multiple games. UNO a
 
 ## Decision
 
-Web match orchestration uses a Registered Game Match runtime in `apps/web/src/domain/game-matches`. The runtime registers each supported game by game id, adapter, move parser, participant builder, setup builder, snapshot/replay DTO builders, and bot continuation behavior.
+Web match orchestration uses a Registered Game Match runtime in `apps/web/src/domain/game-matches`. `registry.ts` registers each supported game with its adapter and player view; `runtime.ts` adds its move parser, participant builder, and bot behavior. Sessions, stored records, and snapshot/replay DTOs are built the same way for every game.
 
 Existing UNO and Poker public routes stay unchanged. Arcane Duel is added through `/api/games/tcg/matches...` routes with preset-only creation and starter decks. Public DTO names remain game-specific wrappers for compatibility and type ergonomics.
 
@@ -22,4 +22,4 @@ Existing UNO and Poker public routes stay unchanged. Arcane Duel is added throug
 
 ## Consequences
 
-New registered match games should add an internal runtime entry first, then expose public wrappers or routes only where needed. The persistence layer remains generic and continues storing game-specific state/moves in typed JSON columns.
+New registered match games should add a registry and a runtime entry first, then expose public wrappers or routes only where needed. The persistence layer remains generic and continues storing game-specific state/moves in typed JSON columns.
