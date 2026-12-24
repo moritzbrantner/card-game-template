@@ -20,21 +20,31 @@ import {
   type LocalGameSession,
 } from '@repo/game-session';
 import {
+  addPhase10Phase,
+  addPhase10Requirement,
+  canResizePhase10Requirement,
+  clonePhase10Phases,
+  createDefaultPhase10TableConfig,
   createPhase10Adapter,
-  defaultPhase10Phases,
   defaultPhase10Rules,
-  formatPhase10PhaseLabel,
   formatPhase10RequirementLabel,
+  formatPhase10RequirementSummary,
   getPhase10ExamplePreset,
+  isPhase10ExamplePresetId,
+  movePhase10Phase,
+  parsePhase10PhaseTokens,
   phase10ExamplePresets,
   projectPhase10PlayerView,
+  removePhase10Phase,
+  removePhase10Requirement,
+  resizePhase10Requirement,
+  toPhase10PhaseTokens,
   type Phase10Card,
-  type Phase10ExamplePresetId,
   type Phase10PhaseDefinition,
-  type Phase10PhaseRequirement,
   type Phase10Move,
   type Phase10PlayerView,
   type Phase10State,
+  type Phase10TableConfig,
 } from '@repo/game-phase-10';
 
 import {
@@ -79,192 +89,12 @@ type Phase10PageLabels = {
   waitingForPlayers: string;
 };
 
-const DEFAULT_PRESET_ID: Phase10ExamplePresetId = 'mixed-table';
-
-type Phase10TableConfig = {
-  phases: Phase10PhaseDefinition[];
-  presetId: Phase10ExamplePresetId;
-};
-
-function clonePhaseRequirement(
-  requirement: Phase10PhaseRequirement,
-): Phase10PhaseRequirement {
-  return { ...requirement };
-}
-
-function clonePhaseDefinitions(phases: readonly Phase10PhaseDefinition[]) {
-  return phases.map((phase) => ({
-    ...phase,
-    requirements: (phase.requirements ?? []).map(clonePhaseRequirement),
-  }));
-}
-
-function createDefaultRequirement(
-  type: Phase10PhaseRequirement['type'] = 'set',
-): Phase10PhaseRequirement {
-  return {
-    size: type === 'set' ? 2 : 4,
-    type,
-  };
-}
-
-function createDefaultPhaseDefinition(index: number): Phase10PhaseDefinition {
-  const requirements = [createDefaultRequirement()];
-
-  return {
-    id: `phase-${index + 1}`,
-    label: formatPhase10PhaseLabel(requirements, index + 1),
-    requirements,
-  };
-}
-
-function getPhaseRequirementMinSize(_requirement: Phase10PhaseRequirement) {
-  return 2;
-}
-
-function getPhaseRequirementMaxSize(requirement: Phase10PhaseRequirement) {
-  return requirement.type === 'set' ? 6 : 12;
-}
-
-function formatPhaseRequirementSummary(
-  requirements: readonly Phase10PhaseRequirement[],
-) {
-  return requirements
-    .map((requirement) => formatPhase10RequirementLabel(requirement))
-    .join(' + ');
-}
-
-function createDefaultTableConfig(): Phase10TableConfig {
-  return {
-    phases: clonePhaseDefinitions(defaultPhase10Phases),
-    presetId: DEFAULT_PRESET_ID,
-  };
-}
-
-function serializePhaseConfig(phases: readonly Phase10PhaseDefinition[]) {
-  return phases
-    .map((phase) =>
-      (phase.requirements ?? [])
-        .map((requirement) => `${requirement.type[0]}${requirement.size}`)
-        .join('+'),
-    )
-    .join(',');
-}
-
-function serializePhaseUrlValue(phases: readonly Phase10PhaseDefinition[]) {
-  return phases
-    .map((phase) =>
-      (phase.requirements ?? [])
-        .map((requirement) => `${requirement.type[0]}${requirement.size}`)
-        .join('+'),
-    )
-    .join(',');
-}
-
-function parsePhaseUrlValue(value: string | null) {
-  if (!value) {
-    return null;
-  }
-
-  const parsedPhases = value
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry, index) => {
-      const requirements = entry
-        .split('+')
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .map((part) => {
-          const typeKey = part[0];
-          const size = Number(part.slice(1));
-          const type =
-            typeKey === 's'
-              ? 'set'
-              : typeKey === 'c'
-                ? 'color'
-                : typeKey === 'r'
-                  ? 'run'
-                  : null;
-
-          if (!type || !Number.isInteger(size) || size < 2) {
-            return null;
-          }
-
-          const requirement = {
-            size,
-            type,
-          } satisfies Phase10PhaseRequirement;
-
-          return size <= getPhaseRequirementMaxSize(requirement)
-            ? requirement
-            : null;
-        });
-
-      if (
-        requirements.length === 0 ||
-        requirements.some((requirement) => requirement === null)
-      ) {
-        return null;
-      }
-
-      return {
-        id: `phase-${index + 1}`,
-        label: formatPhase10PhaseLabel(
-          requirements as Phase10PhaseRequirement[],
-          index + 1,
-        ),
-        requirements: requirements as Phase10PhaseRequirement[],
-      } satisfies Phase10PhaseDefinition;
-    });
-
-  if (
-    parsedPhases.length === 0 ||
-    parsedPhases.some((phase) => phase === null)
-  ) {
-    return null;
-  }
-
-  return parsedPhases as Phase10PhaseDefinition[];
-}
-
-function renumberPhases(
-  phases: readonly Phase10PhaseDefinition[],
-): Phase10PhaseDefinition[] {
-  return phases.map((phase, index) => ({
-    ...phase,
-    id: `phase-${index + 1}`,
-    label: formatPhase10PhaseLabel(phase.requirements ?? [], index + 1),
-    requirements: (phase.requirements ?? []).map(clonePhaseRequirement),
-  }));
-}
-
-function movePhase(
-  phases: readonly Phase10PhaseDefinition[],
-  fromIndex: number,
-  toIndex: number,
-) {
-  if (toIndex < 0 || toIndex >= phases.length) {
-    return [...phases];
-  }
-
-  const next = [...phases];
-  const [phase] = next.splice(fromIndex, 1);
-
-  if (!phase) {
-    return next;
-  }
-
-  next.splice(toIndex, 0, phase);
-  return renumberPhases(next);
-}
-
 function createSession(
   config: Phase10TableConfig,
   botAiProfiles: readonly Phase10BotAiProfile[],
 ): LocalGameSession<Phase10State, Phase10Move, Phase10PlayerView> {
   const preset = getPhase10ExamplePreset(config.presetId);
-  const seed = `web-phase-10:${config.presetId}:${serializePhaseConfig(config.phases)}`;
+  const seed = `web-phase-10:${config.presetId}:${toPhase10PhaseTokens(config.phases).join(',')}`;
 
   return createLocalGameSession({
     adapter: createPhase10Adapter(),
@@ -321,24 +151,22 @@ function getCardSubtitle(card: Phase10Card) {
 }
 
 function readPhase10TableConfigFromUrl(): Phase10TableConfig {
-  const fallback = createDefaultTableConfig();
+  const fallback = createDefaultPhase10TableConfig();
   const url = new URL(window.location.href);
   const presetId = url.searchParams.get('preset');
-  const phases =
-    parsePhaseUrlValue(url.searchParams.get('phases')) ?? fallback.phases;
 
   return {
-    phases,
-    presetId: phase10ExamplePresets.some((preset) => preset.id === presetId)
-      ? (presetId as Phase10ExamplePresetId)
-      : fallback.presetId,
+    phases:
+      parsePhase10PhaseTokens(url.searchParams.get('phases')) ??
+      fallback.phases,
+    presetId: isPhase10ExamplePresetId(presetId) ? presetId : fallback.presetId,
   };
 }
 
 function replacePhase10Url(config: Phase10TableConfig) {
   const url = new URL(window.location.href);
   url.searchParams.set('preset', config.presetId);
-  url.searchParams.set('phases', serializePhaseUrlValue(config.phases));
+  url.searchParams.set('phases', toPhase10PhaseTokens(config.phases).join(','));
   window.history.replaceState({}, '', url);
 }
 
@@ -388,14 +216,17 @@ export function Phase10PageClient({
 }) {
   const catalogEntry = defaultGameCatalog.get('phase-10');
   const [hasInitializedFromUrl, setHasInitializedFromUrl] = useState(false);
-  const [activeConfig, setActiveConfig] = useState<Phase10TableConfig>(() =>
-    createDefaultTableConfig(),
+  const [activeConfig, setActiveConfig] = useState<Phase10TableConfig>(
+    createDefaultPhase10TableConfig,
   );
-  const [draftConfig, setDraftConfig] = useState<Phase10TableConfig>(() =>
-    createDefaultTableConfig(),
+  const [draftConfig, setDraftConfig] = useState<Phase10TableConfig>(
+    createDefaultPhase10TableConfig,
   );
   const [snapshot, setSnapshot] = useState(() =>
-    createSession(createDefaultTableConfig(), botAiProfiles).getSnapshot(),
+    createSession(
+      createDefaultPhase10TableConfig(),
+      botAiProfiles,
+    ).getSnapshot(),
   );
   const sessionRef = useRef<LocalGameSession<
     Phase10State,
@@ -455,6 +286,17 @@ export function Phase10PageClient({
       }
     };
   }, [activeConfig, botAiProfiles]);
+
+  function updateDraftPhases(
+    update: (
+      phases: readonly Phase10PhaseDefinition[],
+    ) => Phase10PhaseDefinition[],
+  ) {
+    setDraftConfig((current) => ({
+      ...current,
+      phases: update(current.phases),
+    }));
+  }
 
   const viewer =
     snapshot.view.players.find((player) => player.isViewer) ?? null;
@@ -546,7 +388,7 @@ export function Phase10PageClient({
                 className="border-white/16 bg-white text-slate-950 hover:bg-white/90"
                 onClick={() => {
                   setActiveConfig({
-                    phases: clonePhaseDefinitions(draftConfig.phases),
+                    phases: clonePhase10Phases(draftConfig.phases),
                     presetId: draftConfig.presetId,
                   });
                 }}
@@ -571,13 +413,7 @@ export function Phase10PageClient({
               <Button
                 className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                 onClick={() => {
-                  setDraftConfig((current) => ({
-                    ...current,
-                    phases: renumberPhases([
-                      ...current.phases,
-                      createDefaultPhaseDefinition(current.phases.length),
-                    ]),
-                  }));
+                  updateDraftPhases(addPhase10Phase);
                 }}
                 size="sm"
                 variant="outline"
@@ -599,7 +435,7 @@ export function Phase10PageClient({
                       </p>
                       <p className="text-sm text-white/60">
                         {labels.phaseOrderTitle} {index + 1} ·{' '}
-                        {formatPhaseRequirementSummary(
+                        {formatPhase10RequirementSummary(
                           phase.requirements ?? [],
                         )}
                       </p>
@@ -609,10 +445,9 @@ export function Phase10PageClient({
                         className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                         disabled={index === 0}
                         onClick={() => {
-                          setDraftConfig((current) => ({
-                            ...current,
-                            phases: movePhase(current.phases, index, index - 1),
-                          }));
+                          updateDraftPhases((phases) =>
+                            movePhase10Phase(phases, index, index - 1),
+                          );
                         }}
                         size="sm"
                         variant="outline"
@@ -623,10 +458,9 @@ export function Phase10PageClient({
                         className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                         disabled={index === draftConfig.phases.length - 1}
                         onClick={() => {
-                          setDraftConfig((current) => ({
-                            ...current,
-                            phases: movePhase(current.phases, index, index + 1),
-                          }));
+                          updateDraftPhases((phases) =>
+                            movePhase10Phase(phases, index, index + 1),
+                          );
                         }}
                         size="sm"
                         variant="outline"
@@ -637,14 +471,9 @@ export function Phase10PageClient({
                         className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                         disabled={draftConfig.phases.length === 1}
                         onClick={() => {
-                          setDraftConfig((current) => ({
-                            ...current,
-                            phases: renumberPhases(
-                              current.phases.filter(
-                                (_, phaseIndex) => phaseIndex !== index,
-                              ),
-                            ),
-                          }));
+                          updateDraftPhases((phases) =>
+                            removePhase10Phase(phases, index),
+                          );
                         }}
                         size="sm"
                         variant="outline"
@@ -660,22 +489,9 @@ export function Phase10PageClient({
                         key={type}
                         className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                         onClick={() => {
-                          setDraftConfig((current) => ({
-                            ...current,
-                            phases: renumberPhases(
-                              current.phases.map((candidate, phaseIndex) =>
-                                phaseIndex === index
-                                  ? {
-                                      ...candidate,
-                                      requirements: [
-                                        ...(candidate.requirements ?? []),
-                                        createDefaultRequirement(type),
-                                      ],
-                                    }
-                                  : candidate,
-                              ),
-                            ),
-                          }));
+                          updateDraftPhases((phases) =>
+                            addPhase10Requirement(phases, index, type),
+                          );
                         }}
                         size="sm"
                         variant="outline"
@@ -703,37 +519,17 @@ export function Phase10PageClient({
                           <Button
                             className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                             disabled={
-                              requirement.size <=
-                              getPhaseRequirementMinSize(requirement)
+                              !canResizePhase10Requirement(requirement, -1)
                             }
                             onClick={() => {
-                              setDraftConfig((current) => ({
-                                ...current,
-                                phases: renumberPhases(
-                                  current.phases.map((candidate, phaseIndex) =>
-                                    phaseIndex === index
-                                      ? {
-                                          ...candidate,
-                                          requirements: (
-                                            candidate.requirements ?? []
-                                          ).map((entry, entryIndex) =>
-                                            entryIndex === requirementIndex
-                                              ? {
-                                                  ...entry,
-                                                  size: Math.max(
-                                                    getPhaseRequirementMinSize(
-                                                      entry,
-                                                    ),
-                                                    entry.size - 1,
-                                                  ),
-                                                }
-                                              : entry,
-                                          ),
-                                        }
-                                      : candidate,
-                                  ),
+                              updateDraftPhases((phases) =>
+                                resizePhase10Requirement(
+                                  phases,
+                                  index,
+                                  requirementIndex,
+                                  -1,
                                 ),
-                              }));
+                              );
                             }}
                             size="sm"
                             variant="outline"
@@ -746,37 +542,17 @@ export function Phase10PageClient({
                           <Button
                             className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                             disabled={
-                              requirement.size >=
-                              getPhaseRequirementMaxSize(requirement)
+                              !canResizePhase10Requirement(requirement, 1)
                             }
                             onClick={() => {
-                              setDraftConfig((current) => ({
-                                ...current,
-                                phases: renumberPhases(
-                                  current.phases.map((candidate, phaseIndex) =>
-                                    phaseIndex === index
-                                      ? {
-                                          ...candidate,
-                                          requirements: (
-                                            candidate.requirements ?? []
-                                          ).map((entry, entryIndex) =>
-                                            entryIndex === requirementIndex
-                                              ? {
-                                                  ...entry,
-                                                  size: Math.min(
-                                                    getPhaseRequirementMaxSize(
-                                                      entry,
-                                                    ),
-                                                    entry.size + 1,
-                                                  ),
-                                                }
-                                              : entry,
-                                          ),
-                                        }
-                                      : candidate,
-                                  ),
+                              updateDraftPhases((phases) =>
+                                resizePhase10Requirement(
+                                  phases,
+                                  index,
+                                  requirementIndex,
+                                  1,
                                 ),
-                              }));
+                              );
                             }}
                             size="sm"
                             variant="outline"
@@ -787,24 +563,13 @@ export function Phase10PageClient({
                             className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
                             disabled={(phase.requirements ?? []).length === 1}
                             onClick={() => {
-                              setDraftConfig((current) => ({
-                                ...current,
-                                phases: renumberPhases(
-                                  current.phases.map((candidate, phaseIndex) =>
-                                    phaseIndex === index
-                                      ? {
-                                          ...candidate,
-                                          requirements: (
-                                            candidate.requirements ?? []
-                                          ).filter(
-                                            (_, entryIndex) =>
-                                              entryIndex !== requirementIndex,
-                                          ),
-                                        }
-                                      : candidate,
-                                  ),
+                              updateDraftPhases((phases) =>
+                                removePhase10Requirement(
+                                  phases,
+                                  index,
+                                  requirementIndex,
                                 ),
-                              }));
+                              );
                             }}
                             size="sm"
                             variant="outline"

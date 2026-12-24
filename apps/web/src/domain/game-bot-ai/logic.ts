@@ -2,11 +2,9 @@ import type { GameMove, MatchState, PlayerId } from '@repo/game-contracts';
 import { createSeededRandom } from '@repo/game-engine';
 import {
   choosePhase10Move,
-  getPhase10PhaseRequirements,
+  isHelpfulPhase10Card,
   type Phase10Card,
   type Phase10Move,
-  type Phase10PhaseRequirement,
-  type Phase10PhaseDefinition,
   type Phase10State,
 } from '@repo/game-phase-10';
 import type {
@@ -759,19 +757,6 @@ export function resolvePhase10BotAiProfileForParticipant(
   return resolveEnabledProfile(matchedProfile, fallbackProfile);
 }
 
-function getPhase10Definition(
-  state: MatchState<Phase10State>,
-  playerId: PlayerId,
-): Phase10PhaseDefinition | null {
-  const phaseState = state.state.phases[playerId];
-
-  if (!phaseState) {
-    return null;
-  }
-
-  return state.state.phaseDefinitions[phaseState.phaseIndex] ?? null;
-}
-
 function getPhase10HandCard(
   state: MatchState<Phase10State>,
   playerId: PlayerId,
@@ -779,114 +764,6 @@ function getPhase10HandCard(
 ) {
   return (
     state.state.hands[playerId]?.find((card) => card.id === cardId) ?? null
-  );
-}
-
-function isPhase10PhaseComplete(
-  state: MatchState<Phase10State>,
-  playerId: PlayerId,
-) {
-  return state.state.phases[playerId]?.laidGroups !== null;
-}
-
-function isHelpfulPhase10CardForCurrentPhase(
-  card: Phase10Card | null,
-  state: MatchState<Phase10State>,
-  playerId: PlayerId,
-) {
-  if (!card) {
-    return false;
-  }
-
-  if (card.kind === 'wild') {
-    return true;
-  }
-
-  if (card.kind !== 'number' || isPhase10PhaseComplete(state, playerId)) {
-    return false;
-  }
-
-  const numberCard = card;
-
-  const targetPhase = getPhase10Definition(state, playerId);
-
-  if (!targetPhase) {
-    return false;
-  }
-
-  const hand = state.state.hands[playerId] ?? [];
-  const wildCount = hand.filter(
-    (candidate) => candidate.kind === 'wild',
-  ).length;
-
-  function helpsRun(size: number) {
-    if (typeof numberCard.value !== 'number' || size > 12) {
-      return false;
-    }
-
-    const values = new Set<number>(
-      hand
-        .filter(
-          (
-            candidate,
-          ): candidate is Phase10Card & { kind: 'number'; value: number } =>
-            candidate.kind === 'number' && typeof candidate.value === 'number',
-        )
-        .map((candidate) => candidate.value),
-    );
-    values.add(numberCard.value);
-
-    for (let start = 1; start <= 13 - size; start += 1) {
-      const end = start + size - 1;
-
-      if (numberCard.value < start || numberCard.value > end) {
-        continue;
-      }
-
-      let presentCount = 0;
-
-      for (let value = start; value <= end; value += 1) {
-        if (values.has(value)) {
-          presentCount += 1;
-        }
-      }
-
-      if (size - presentCount <= wildCount) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  function helpsRequirement(requirement: Phase10PhaseRequirement) {
-    if (requirement.type === 'set') {
-      return (
-        hand.filter(
-          (candidate) =>
-            candidate.kind === 'number' && candidate.value === numberCard.value,
-        ).length +
-          wildCount >=
-        requirement.size
-      );
-    }
-
-    if (requirement.type === 'color') {
-      return (
-        hand.filter(
-          (candidate) =>
-            candidate.kind === 'number' && candidate.color === numberCard.color,
-        ).length +
-          wildCount >=
-        requirement.size
-      );
-    }
-
-    return helpsRun(requirement.size);
-  }
-
-  return getPhase10PhaseRequirements(targetPhase).some((requirement) =>
-    helpsRequirement(requirement),
   );
 }
 
@@ -917,7 +794,7 @@ function scorePhase10DiscardMove(input: {
     score -= profile.wildRetentionBias / 2;
   }
 
-  if (isHelpfulPhase10CardForCurrentPhase(card, state, playerId)) {
+  if (isHelpfulPhase10Card(card, state, playerId)) {
     score -= Math.max(20, Math.abs(profile.highCardDiscardBias) / 2);
   }
 
@@ -947,7 +824,7 @@ function scorePhase10Move(
       const discardTop =
         state.state.discardPile[state.state.discardPile.length - 1] ?? null;
 
-      return isHelpfulPhase10CardForCurrentPhase(discardTop, state, playerId)
+      return isHelpfulPhase10Card(discardTop, state, playerId)
         ? 110 + profile.discardPickupBias
         : profile.discardPickupBias - 50;
     }

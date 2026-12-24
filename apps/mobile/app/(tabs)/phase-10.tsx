@@ -12,125 +12,36 @@ import {
   type LocalGameSession,
 } from '@repo/game-session';
 import {
+  addPhase10Phase,
+  addPhase10Requirement,
+  canResizePhase10Requirement,
+  clonePhase10Phases,
+  createDefaultPhase10TableConfig,
   createPhase10Adapter,
   createPhase10Bots,
-  defaultPhase10Phases,
   defaultPhase10Rules,
-  formatPhase10PhaseLabel,
   formatPhase10RequirementLabel,
+  formatPhase10RequirementSummary,
   getPhase10ExamplePreset,
+  movePhase10Phase,
   phase10ExamplePresets,
   projectPhase10PlayerView,
-  type Phase10ExamplePresetId,
+  removePhase10Phase,
+  removePhase10Requirement,
+  resizePhase10Requirement,
+  toPhase10PhaseTokens,
   type Phase10PhaseDefinition,
-  type Phase10PhaseRequirement,
   type Phase10Move,
   type Phase10PlayerView,
   type Phase10State,
+  type Phase10TableConfig,
 } from '@repo/game-phase-10';
-
-type Phase10TableConfig = {
-  phases: Phase10PhaseDefinition[];
-  presetId: Phase10ExamplePresetId;
-};
-
-function clonePhaseRequirement(
-  requirement: Phase10PhaseRequirement,
-): Phase10PhaseRequirement {
-  return { ...requirement };
-}
-
-function clonePhaseDefinitions(phases: readonly Phase10PhaseDefinition[]) {
-  return phases.map((phase) => ({
-    ...phase,
-    requirements: (phase.requirements ?? []).map(clonePhaseRequirement),
-  }));
-}
-
-function createDefaultRequirement(
-  type: Phase10PhaseRequirement['type'] = 'set',
-): Phase10PhaseRequirement {
-  return {
-    size: type === 'set' ? 2 : 4,
-    type,
-  };
-}
-
-function createDefaultPhaseDefinition(index: number): Phase10PhaseDefinition {
-  const requirements = [createDefaultRequirement()];
-
-  return {
-    id: `phase-${index + 1}`,
-    label: formatPhase10PhaseLabel(requirements, index + 1),
-    requirements,
-  };
-}
-
-function getPhaseRequirementMinSize(_requirement: Phase10PhaseRequirement) {
-  return 2;
-}
-
-function getPhaseRequirementMaxSize(requirement: Phase10PhaseRequirement) {
-  return requirement.type === 'set' ? 6 : 12;
-}
-
-function formatPhaseRequirementSummary(
-  requirements: readonly Phase10PhaseRequirement[],
-) {
-  return requirements
-    .map((requirement) => formatPhase10RequirementLabel(requirement))
-    .join(' + ');
-}
-
-function createDefaultTableConfig(): Phase10TableConfig {
-  return {
-    phases: clonePhaseDefinitions(defaultPhase10Phases),
-    presetId: 'mixed-table',
-  };
-}
-
-function renumberPhases(
-  phases: readonly Phase10PhaseDefinition[],
-): Phase10PhaseDefinition[] {
-  return phases.map((phase, index) => ({
-    ...phase,
-    id: `phase-${index + 1}`,
-    label: formatPhase10PhaseLabel(phase.requirements ?? [], index + 1),
-    requirements: (phase.requirements ?? []).map(clonePhaseRequirement),
-  }));
-}
-
-function movePhase(
-  phases: readonly Phase10PhaseDefinition[],
-  fromIndex: number,
-  toIndex: number,
-) {
-  if (toIndex < 0 || toIndex >= phases.length) {
-    return [...phases];
-  }
-
-  const next = [...phases];
-  const [phase] = next.splice(fromIndex, 1);
-
-  if (!phase) {
-    return next;
-  }
-
-  next.splice(toIndex, 0, phase);
-  return renumberPhases(next);
-}
 
 function createSession(
   config: Phase10TableConfig,
 ): LocalGameSession<Phase10State, Phase10Move, Phase10PlayerView> {
   const preset = getPhase10ExamplePreset(config.presetId);
-  const seed = `mobile-phase-10:${config.presetId}:${config.phases
-    .map((phase) =>
-      (phase.requirements ?? [])
-        .map((requirement) => `${requirement.type[0]}${requirement.size}`)
-        .join('+'),
-    )
-    .join('|')}`;
+  const seed = `mobile-phase-10:${config.presetId}:${toPhase10PhaseTokens(config.phases).join('|')}`;
 
   return createLocalGameSession({
     adapter: createPhase10Adapter(),
@@ -153,11 +64,11 @@ export default function Phase10Screen() {
   const accentSurface = useThemeColor({}, 'accentSurface');
   const tintColor = useThemeColor({}, 'tint');
   const catalogEntry = defaultGameCatalog.get('phase-10');
-  const [activeConfig, setActiveConfig] = useState<Phase10TableConfig>(() =>
-    createDefaultTableConfig(),
+  const [activeConfig, setActiveConfig] = useState<Phase10TableConfig>(
+    createDefaultPhase10TableConfig,
   );
-  const [draftConfig, setDraftConfig] = useState<Phase10TableConfig>(() =>
-    createDefaultTableConfig(),
+  const [draftConfig, setDraftConfig] = useState<Phase10TableConfig>(
+    createDefaultPhase10TableConfig,
   );
   const sessionRef = useRef<LocalGameSession<
     Phase10State,
@@ -165,7 +76,7 @@ export default function Phase10Screen() {
     Phase10PlayerView
   > | null>(null);
   const [snapshot, setSnapshot] = useState(() =>
-    createSession(createDefaultTableConfig()).getSnapshot(),
+    createSession(createDefaultPhase10TableConfig()).getSnapshot(),
   );
 
   useEffect(() => {
@@ -180,6 +91,17 @@ export default function Phase10Screen() {
     setSnapshot(session.getSnapshot());
     return unsubscribe;
   }, [activeConfig]);
+
+  function updateDraftPhases(
+    update: (
+      phases: readonly Phase10PhaseDefinition[],
+    ) => Phase10PhaseDefinition[],
+  ) {
+    setDraftConfig((current) => ({
+      ...current,
+      phases: update(current.phases),
+    }));
+  }
 
   return (
     <ThemedView style={styles.page}>
@@ -248,7 +170,7 @@ export default function Phase10Screen() {
             <Pressable
               onPress={() => {
                 setActiveConfig({
-                  phases: clonePhaseDefinitions(draftConfig.phases),
+                  phases: clonePhase10Phases(draftConfig.phases),
                   presetId: draftConfig.presetId,
                 });
               }}
@@ -278,13 +200,7 @@ export default function Phase10Screen() {
             </ThemedText>
             <Pressable
               onPress={() => {
-                setDraftConfig((current) => ({
-                  ...current,
-                  phases: renumberPhases([
-                    ...current.phases,
-                    createDefaultPhaseDefinition(current.phases.length),
-                  ]),
-                }));
+                updateDraftPhases(addPhase10Phase);
               }}
               style={({ pressed }) => [
                 styles.secondaryButton,
@@ -305,17 +221,16 @@ export default function Phase10Screen() {
                   <ThemedText type="defaultSemiBold">{phase.label}</ThemedText>
                   <ThemedText style={{ color: mutedTextColor }}>
                     Order {index + 1} ·{' '}
-                    {formatPhaseRequirementSummary(phase.requirements ?? [])}
+                    {formatPhase10RequirementSummary(phase.requirements ?? [])}
                   </ThemedText>
 
                   <View style={styles.phaseButtonRow}>
                     <Pressable
                       disabled={index === 0}
                       onPress={() => {
-                        setDraftConfig((current) => ({
-                          ...current,
-                          phases: movePhase(current.phases, index, index - 1),
-                        }));
+                        updateDraftPhases((phases) =>
+                          movePhase10Phase(phases, index, index - 1),
+                        );
                       }}
                       style={({ pressed }) => [
                         styles.secondaryButton,
@@ -330,10 +245,9 @@ export default function Phase10Screen() {
                     <Pressable
                       disabled={index === draftConfig.phases.length - 1}
                       onPress={() => {
-                        setDraftConfig((current) => ({
-                          ...current,
-                          phases: movePhase(current.phases, index, index + 1),
-                        }));
+                        updateDraftPhases((phases) =>
+                          movePhase10Phase(phases, index, index + 1),
+                        );
                       }}
                       style={({ pressed }) => [
                         styles.secondaryButton,
@@ -353,14 +267,9 @@ export default function Phase10Screen() {
                     <Pressable
                       disabled={draftConfig.phases.length === 1}
                       onPress={() => {
-                        setDraftConfig((current) => ({
-                          ...current,
-                          phases: renumberPhases(
-                            current.phases.filter(
-                              (_, phaseIndex) => phaseIndex !== index,
-                            ),
-                          ),
-                        }));
+                        updateDraftPhases((phases) =>
+                          removePhase10Phase(phases, index),
+                        );
                       }}
                       style={({ pressed }) => [
                         styles.secondaryButton,
@@ -384,22 +293,9 @@ export default function Phase10Screen() {
                       <Pressable
                         key={`${phase.id}-${type}`}
                         onPress={() => {
-                          setDraftConfig((current) => ({
-                            ...current,
-                            phases: renumberPhases(
-                              current.phases.map((candidate, phaseIndex) =>
-                                phaseIndex === index
-                                  ? {
-                                      ...candidate,
-                                      requirements: [
-                                        ...(candidate.requirements ?? []),
-                                        createDefaultRequirement(type),
-                                      ],
-                                    }
-                                  : candidate,
-                              ),
-                            ),
-                          }));
+                          updateDraftPhases((phases) =>
+                            addPhase10Requirement(phases, index, type),
+                          );
                         }}
                         style={({ pressed }) => [
                           styles.secondaryButton,
@@ -429,49 +325,30 @@ export default function Phase10Screen() {
                         </ThemedText>
                         <Pressable
                           disabled={
-                            requirement.size <=
-                            getPhaseRequirementMinSize(requirement)
+                            !canResizePhase10Requirement(requirement, -1)
                           }
                           onPress={() => {
-                            setDraftConfig((current) => ({
-                              ...current,
-                              phases: renumberPhases(
-                                current.phases.map((candidate, phaseIndex) =>
-                                  phaseIndex === index
-                                    ? {
-                                        ...candidate,
-                                        requirements: (
-                                          candidate.requirements ?? []
-                                        ).map((entry, entryIndex) =>
-                                          entryIndex === requirementIndex
-                                            ? {
-                                                ...entry,
-                                                size: Math.max(
-                                                  getPhaseRequirementMinSize(
-                                                    entry,
-                                                  ),
-                                                  entry.size - 1,
-                                                ),
-                                              }
-                                            : entry,
-                                        ),
-                                      }
-                                    : candidate,
-                                ),
+                            updateDraftPhases((phases) =>
+                              resizePhase10Requirement(
+                                phases,
+                                index,
+                                requirementIndex,
+                                -1,
                               ),
-                            }));
+                            );
                           }}
                           style={({ pressed }) => [
                             styles.secondaryButton,
                             {
                               borderColor,
-                              opacity:
-                                requirement.size <=
-                                getPhaseRequirementMinSize(requirement)
-                                  ? 0.45
-                                  : pressed
-                                    ? 0.82
-                                    : 1,
+                              opacity: !canResizePhase10Requirement(
+                                requirement,
+                                -1,
+                              )
+                                ? 0.45
+                                : pressed
+                                  ? 0.82
+                                  : 1,
                             },
                           ]}
                         >
@@ -479,49 +356,30 @@ export default function Phase10Screen() {
                         </Pressable>
                         <Pressable
                           disabled={
-                            requirement.size >=
-                            getPhaseRequirementMaxSize(requirement)
+                            !canResizePhase10Requirement(requirement, 1)
                           }
                           onPress={() => {
-                            setDraftConfig((current) => ({
-                              ...current,
-                              phases: renumberPhases(
-                                current.phases.map((candidate, phaseIndex) =>
-                                  phaseIndex === index
-                                    ? {
-                                        ...candidate,
-                                        requirements: (
-                                          candidate.requirements ?? []
-                                        ).map((entry, entryIndex) =>
-                                          entryIndex === requirementIndex
-                                            ? {
-                                                ...entry,
-                                                size: Math.min(
-                                                  getPhaseRequirementMaxSize(
-                                                    entry,
-                                                  ),
-                                                  entry.size + 1,
-                                                ),
-                                              }
-                                            : entry,
-                                        ),
-                                      }
-                                    : candidate,
-                                ),
+                            updateDraftPhases((phases) =>
+                              resizePhase10Requirement(
+                                phases,
+                                index,
+                                requirementIndex,
+                                1,
                               ),
-                            }));
+                            );
                           }}
                           style={({ pressed }) => [
                             styles.secondaryButton,
                             {
                               borderColor,
-                              opacity:
-                                requirement.size >=
-                                getPhaseRequirementMaxSize(requirement)
-                                  ? 0.45
-                                  : pressed
-                                    ? 0.82
-                                    : 1,
+                              opacity: !canResizePhase10Requirement(
+                                requirement,
+                                1,
+                              )
+                                ? 0.45
+                                : pressed
+                                  ? 0.82
+                                  : 1,
                             },
                           ]}
                         >
@@ -530,24 +388,13 @@ export default function Phase10Screen() {
                         <Pressable
                           disabled={(phase.requirements ?? []).length === 1}
                           onPress={() => {
-                            setDraftConfig((current) => ({
-                              ...current,
-                              phases: renumberPhases(
-                                current.phases.map((candidate, phaseIndex) =>
-                                  phaseIndex === index
-                                    ? {
-                                        ...candidate,
-                                        requirements: (
-                                          candidate.requirements ?? []
-                                        ).filter(
-                                          (_, entryIndex) =>
-                                            entryIndex !== requirementIndex,
-                                        ),
-                                      }
-                                    : candidate,
-                                ),
+                            updateDraftPhases((phases) =>
+                              removePhase10Requirement(
+                                phases,
+                                index,
+                                requirementIndex,
                               ),
-                            }));
+                            );
                           }}
                           style={({ pressed }) => [
                             styles.secondaryButton,
