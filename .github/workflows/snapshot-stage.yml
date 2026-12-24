@@ -65,6 +65,10 @@ jobs:
         if: inputs.stage == 'beta'
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
+      - name: Install Playwright browsers
+        if: inputs.stage == 'beta'
+        run: bunx playwright install --with-deps chrome chromium
+
       - name: Build desktop app
         if: inputs.stage == 'beta'
         run: bun run --filter desktop build
