@@ -1,10 +1,15 @@
-import type { AppLocale } from '@moritzbrantner/app-pack';
+import { isGithubPagesBuild, type AppLocale } from '@moritzbrantner/app-pack';
 
 import { TcgPageClient } from '@/apps/showcase/components/tcg-page-client';
+import { ServerRequiredPage } from '@/apps/showcase/pages/server-required-page';
 import { createTranslator } from '@/src/i18n/messages';
 
 export default async function TcgPage({ locale }: { locale: AppLocale }) {
   const t = createTranslator(locale, 'TcgPage');
+
+  if (isGithubPagesBuild) {
+    return <ServerRequiredPage locale={locale} title={t('title')} />;
+  }
 
   return (
     <TcgPageClient

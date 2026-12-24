@@ -15,7 +15,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     description:
       activeApp.defaultLocaleMetadata.description ||
       siteConfig.seo.defaultDescription,
-    start_url: '/',
+    // Relative to the manifest, so it also works below a base path.
+    start_url: './',
     display: 'standalone',
     background_color: '#ffffff',
     theme_color: '#111827',

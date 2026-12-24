@@ -1,9 +1,9 @@
 export const navigationBar = {
-  brand: 'Next Vorlage',
+  brand: 'Card Game Template',
   links: {
     home: 'Startseite',
-    about: 'Über uns',
-    uno: 'UNO-aehnlich',
+    about: 'Über das Projekt',
+    uno: 'UNO-artig',
     phase10: 'Phase 10',
     poker: 'Poker',
     tcg: 'TCG',

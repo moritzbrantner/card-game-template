@@ -1,3 +1,5 @@
+import { isGithubPagesBuild } from '@moritzbrantner/app-pack';
+
 import { NavigationHotkeysTrigger } from '@/components/navigation-hotkeys-trigger';
 import { LocalizedLink } from '@/i18n/server-link';
 import type { AppLocale } from '@/i18n/routing';
@@ -10,6 +12,9 @@ import {
   formatAppHotkey,
   getVisibleAppPages,
 } from '@/src/navigation/app-routes';
+
+/** Every other page needs the server that a GitHub Pages export does not have. */
+const staticSitePageKeys = new Set(['home', 'uno', 'phase10', 'about']);
 
 type NavigationBarProps = {
   locale: AppLocale;
@@ -63,22 +68,24 @@ export async function NavigationBar({
     role: session?.user?.role,
     permissionSet,
     featureStateByKey,
-  }).map((page) => {
-    const label = t(page.translationKey);
-    const groupLabel = getHotkeyGroupLabel(page.navigationCategory, t);
-    const hotkeyLabel = formatAppHotkey(page.hotkey);
+  })
+    .filter((page) => !isGithubPagesBuild || staticSitePageKeys.has(page.key))
+    .map((page) => {
+      const label = t(page.translationKey);
+      const groupLabel = getHotkeyGroupLabel(page.navigationCategory, t);
+      const hotkeyLabel = formatAppHotkey(page.hotkey);
 
-    return {
-      key: page.key,
-      href: page.href,
-      label,
-      groupLabel,
-      hotkey: page.hotkey,
-      hotkeyLabel,
-      searchText:
-        `${groupLabel} ${label} ${page.hotkey.join(' ')} ${hotkeyLabel}`.toLowerCase(),
-    };
-  });
+      return {
+        key: page.key,
+        href: page.href,
+        label,
+        groupLabel,
+        hotkey: page.hotkey,
+        hotkeyLabel,
+        searchText:
+          `${groupLabel} ${label} ${page.hotkey.join(' ')} ${hotkeyLabel}`.toLowerCase(),
+      };
+    });
   const hotkeyLabels = {
     button: t('hotkeys.button'),
     title: t('hotkeys.title'),
@@ -93,7 +100,7 @@ export async function NavigationBar({
         <LocalizedLink
           href="/"
           locale={locale}
-          className="flex min-w-0 items-center gap-3 text-zinc-950 dark:text-zinc-50"
+          className="flex min-h-11 min-w-0 items-center gap-3 text-zinc-950 dark:text-zinc-50"
         >
           <span
             aria-hidden="true"
@@ -107,7 +114,7 @@ export async function NavigationBar({
         </LocalizedLink>
 
         <div
-          className="flex items-center gap-3 sm:gap-5"
+          className="flex shrink-0 items-center gap-4 sm:gap-5"
           aria-label={labels.games}
         >
           {links.map((link) => (
@@ -115,7 +122,8 @@ export async function NavigationBar({
               key={link.href}
               href={link.href}
               locale={locale}
-              className="text-sm font-medium text-zinc-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+              // On phones, the site name next to it is the link to the games.
+              className={`${link.href === '/' ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-11 items-center whitespace-nowrap text-sm font-medium text-zinc-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white`}
             >
               {link.label}
             </LocalizedLink>

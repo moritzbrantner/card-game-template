@@ -1,10 +1,15 @@
-import type { AppLocale } from '@moritzbrantner/app-pack';
+import { isGithubPagesBuild, type AppLocale } from '@moritzbrantner/app-pack';
 
 import { PokerPageClient } from '@/apps/showcase/components/poker-page-client';
+import { ServerRequiredPage } from '@/apps/showcase/pages/server-required-page';
 import { createTranslator } from '@/src/i18n/messages';
 
 export default async function PokerPage({ locale }: { locale: AppLocale }) {
   const t = createTranslator(locale, 'PokerPage');
+
+  if (isGithubPagesBuild) {
+    return <ServerRequiredPage locale={locale} title={t('title')} />;
+  }
 
   return (
     <PokerPageClient

@@ -12,13 +12,13 @@ export default function NotFound() {
         The page does not exist.
       </h1>
       <p className="mt-3 text-zinc-600 dark:text-zinc-300">
-        Use the main navigation or return to the localized home page.
+        The address may be wrong, or the page may have moved.
       </p>
       <Link
         href={`/${routing.defaultLocale}`}
-        className="mt-6 inline-flex rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-950"
+        className="mt-6 inline-flex min-h-11 items-center rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-950"
       >
-        Go home
+        Go to the games
       </Link>
     </div>
   );
