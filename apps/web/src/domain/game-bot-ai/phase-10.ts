@@ -13,11 +13,12 @@ import type {
 
 import { chooseTopScoredMove } from './choose-move';
 import {
-  clampInteger,
+  copyProfiles,
   normalizeName,
+  normalizeProfiles,
   resolveEnabledProfile,
-  trimText,
   type BotParticipantLike,
+  type BotProfileRanges,
 } from './profiles';
 
 export type Phase10BotAiProfileId =
@@ -94,71 +95,20 @@ const defaultPhase10Profiles: readonly Phase10BotAiProfile[] = [
   },
 ] as const;
 
-type Phase10BotAiProfileInput = Partial<
-  Record<keyof Phase10BotAiProfile, unknown>
->;
+const profileRanges: BotProfileRanges<Phase10BotAiProfile> = {
+  phaseLayBias: [-200, 200],
+  hitBias: [-200, 200],
+  discardPickupBias: [-200, 200],
+  wildRetentionBias: [-200, 200],
+  highCardDiscardBias: [-200, 200],
+};
 
-function normalizePhase10Profile(
-  input: Phase10BotAiProfileInput,
-  fallback: Phase10BotAiProfile,
-): Phase10BotAiProfile {
-  return {
-    id: fallback.id,
-    displayName:
-      trimText(input.displayName, fallback.displayName, 80) ||
-      fallback.displayName,
-    description: fallback.description,
-    enabled:
-      typeof input.enabled === 'boolean' ? input.enabled : fallback.enabled,
-    phaseLayBias: clampInteger(
-      input.phaseLayBias,
-      fallback.phaseLayBias,
-      -200,
-      200,
-    ),
-    hitBias: clampInteger(input.hitBias, fallback.hitBias, -200, 200),
-    discardPickupBias: clampInteger(
-      input.discardPickupBias,
-      fallback.discardPickupBias,
-      -200,
-      200,
-    ),
-    wildRetentionBias: clampInteger(
-      input.wildRetentionBias,
-      fallback.wildRetentionBias,
-      -200,
-      200,
-    ),
-    highCardDiscardBias: clampInteger(
-      input.highCardDiscardBias,
-      fallback.highCardDiscardBias,
-      -200,
-      200,
-    ),
-    notes: trimText(input.notes, fallback.notes, 280),
-  };
+export function getDefaultPhase10BotAiProfiles() {
+  return copyProfiles(defaultPhase10Profiles);
 }
 
-export function getDefaultPhase10BotAiProfiles(): readonly Phase10BotAiProfile[] {
-  return defaultPhase10Profiles.map((profile) => ({ ...profile }));
-}
-
-export function normalizePhase10BotAiProfiles(
-  input: unknown,
-): readonly Phase10BotAiProfile[] {
-  const rawProfiles = Array.isArray(input) ? input : [];
-
-  return defaultPhase10Profiles.map((fallback) => {
-    const rawProfile = rawProfiles.find(
-      (candidate): candidate is Phase10BotAiProfileInput =>
-        typeof candidate === 'object' &&
-        candidate !== null &&
-        'id' in candidate &&
-        candidate.id === fallback.id,
-    );
-
-    return normalizePhase10Profile(rawProfile ?? {}, fallback);
-  });
+export function normalizePhase10BotAiProfiles(input: unknown) {
+  return normalizeProfiles(input, defaultPhase10Profiles, profileRanges);
 }
 
 export function resolvePhase10BotAiProfileForParticipant(

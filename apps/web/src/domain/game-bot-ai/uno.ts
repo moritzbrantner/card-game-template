@@ -2,11 +2,12 @@ import type { UnoCard, UnoMove, UnoState } from '@repo/game-uno';
 
 import { chooseTopScoredMove } from './choose-move';
 import {
-  clampInteger,
+  copyProfiles,
   normalizeName,
+  normalizeProfiles,
   resolveEnabledProfile,
-  trimText,
   type BotParticipantLike,
+  type BotProfileRanges,
 } from './profiles';
 
 export type UnoBotAiProfileId =
@@ -82,59 +83,20 @@ const defaultUnoProfiles: readonly UnoBotAiProfile[] = [
   },
 ] as const;
 
-type UnoBotAiProfileInput = Partial<Record<keyof UnoBotAiProfile, unknown>>;
+const profileRanges: BotProfileRanges<UnoBotAiProfile> = {
+  aggression: [0, 100],
+  actionCardBias: [-200, 200],
+  wildCardBias: [-200, 200],
+  drawBias: [-200, 200],
+  unoCallBias: [0, 100],
+};
 
-function normalizeUnoProfile(
-  input: UnoBotAiProfileInput,
-  fallback: UnoBotAiProfile,
-): UnoBotAiProfile {
-  return {
-    id: fallback.id,
-    displayName:
-      trimText(input.displayName, fallback.displayName, 80) ||
-      fallback.displayName,
-    description: fallback.description,
-    enabled:
-      typeof input.enabled === 'boolean' ? input.enabled : fallback.enabled,
-    aggression: clampInteger(input.aggression, fallback.aggression, 0, 100),
-    actionCardBias: clampInteger(
-      input.actionCardBias,
-      fallback.actionCardBias,
-      -200,
-      200,
-    ),
-    wildCardBias: clampInteger(
-      input.wildCardBias,
-      fallback.wildCardBias,
-      -200,
-      200,
-    ),
-    drawBias: clampInteger(input.drawBias, fallback.drawBias, -200, 200),
-    unoCallBias: clampInteger(input.unoCallBias, fallback.unoCallBias, 0, 100),
-    notes: trimText(input.notes, fallback.notes, 280),
-  };
+export function getDefaultUnoBotAiProfiles() {
+  return copyProfiles(defaultUnoProfiles);
 }
 
-export function getDefaultUnoBotAiProfiles(): readonly UnoBotAiProfile[] {
-  return defaultUnoProfiles.map((profile) => ({ ...profile }));
-}
-
-export function normalizeUnoBotAiProfiles(
-  input: unknown,
-): readonly UnoBotAiProfile[] {
-  const rawProfiles = Array.isArray(input) ? input : [];
-
-  return defaultUnoProfiles.map((fallback) => {
-    const rawProfile = rawProfiles.find(
-      (candidate): candidate is UnoBotAiProfileInput =>
-        typeof candidate === 'object' &&
-        candidate !== null &&
-        'id' in candidate &&
-        candidate.id === fallback.id,
-    );
-
-    return normalizeUnoProfile(rawProfile ?? {}, fallback);
-  });
+export function normalizeUnoBotAiProfiles(input: unknown) {
+  return normalizeProfiles(input, defaultUnoProfiles, profileRanges);
 }
 
 export function resolveUnoBotAiProfileForParticipant(

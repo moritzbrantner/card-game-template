@@ -2,11 +2,12 @@ import type { PokerBetMove, PokerMove, PokerState } from '@repo/game-poker';
 
 import { chooseTopScoredMove } from './choose-move';
 import {
-  clampInteger,
+  copyProfiles,
   normalizeName,
+  normalizeProfiles,
   resolveEnabledProfile,
-  trimText,
   type BotParticipantLike,
+  type BotProfileRanges,
 } from './profiles';
 
 export type PokerBotAiProfileId = 'caller-bot' | 'check-bot' | 'fallback-bot';
@@ -65,54 +66,20 @@ const defaultPokerProfiles: readonly PokerBotAiProfile[] = [
   },
 ] as const;
 
-type PokerBotAiProfileInput = Partial<Record<keyof PokerBotAiProfile, unknown>>;
+const profileRanges: BotProfileRanges<PokerBotAiProfile> = {
+  betBias: [-200, 200],
+  callBias: [-200, 200],
+  foldBias: [-200, 200],
+  bigBetBias: [-200, 200],
+  stackPreservationBias: [-200, 200],
+};
 
-function normalizePokerProfile(
-  input: PokerBotAiProfileInput,
-  fallback: PokerBotAiProfile,
-): PokerBotAiProfile {
-  return {
-    id: fallback.id,
-    displayName:
-      trimText(input.displayName, fallback.displayName, 80) ||
-      fallback.displayName,
-    description: fallback.description,
-    enabled:
-      typeof input.enabled === 'boolean' ? input.enabled : fallback.enabled,
-    betBias: clampInteger(input.betBias, fallback.betBias, -200, 200),
-    callBias: clampInteger(input.callBias, fallback.callBias, -200, 200),
-    foldBias: clampInteger(input.foldBias, fallback.foldBias, -200, 200),
-    bigBetBias: clampInteger(input.bigBetBias, fallback.bigBetBias, -200, 200),
-    stackPreservationBias: clampInteger(
-      input.stackPreservationBias,
-      fallback.stackPreservationBias,
-      -200,
-      200,
-    ),
-    notes: trimText(input.notes, fallback.notes, 280),
-  };
+export function getDefaultPokerBotAiProfiles() {
+  return copyProfiles(defaultPokerProfiles);
 }
 
-export function getDefaultPokerBotAiProfiles(): readonly PokerBotAiProfile[] {
-  return defaultPokerProfiles.map((profile) => ({ ...profile }));
-}
-
-export function normalizePokerBotAiProfiles(
-  input: unknown,
-): readonly PokerBotAiProfile[] {
-  const rawProfiles = Array.isArray(input) ? input : [];
-
-  return defaultPokerProfiles.map((fallback) => {
-    const rawProfile = rawProfiles.find(
-      (candidate): candidate is PokerBotAiProfileInput =>
-        typeof candidate === 'object' &&
-        candidate !== null &&
-        'id' in candidate &&
-        candidate.id === fallback.id,
-    );
-
-    return normalizePokerProfile(rawProfile ?? {}, fallback);
-  });
+export function normalizePokerBotAiProfiles(input: unknown) {
+  return normalizeProfiles(input, defaultPokerProfiles, profileRanges);
 }
 
 export function resolvePokerBotAiProfileForParticipant(
