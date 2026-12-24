@@ -1,6 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
-import { defaultGameCatalog } from '@repo/game-catalog';
 import type { GameId } from '@repo/game-contracts';
 import { IllegalMoveError } from '@repo/game-engine';
 
@@ -20,7 +17,6 @@ import type {
   ListPokerMatchesResult,
   ListTcgMatchesResult,
   ListUnoMatchesResult,
-  MatchOwnerIdentity,
   PersistedGameMatchRecord,
   PersistedGameMatchRealtimeDto,
   PersistedPokerMatchRealtimeDto,
@@ -34,10 +30,6 @@ import type {
   PersistedUnoMatchSnapshotDto,
   PersistedUnoReplayDto,
   PlayerGameHistoryDto,
-  PlayerGameHistoryTotalsDto,
-  PlayerGameOutcome,
-  PlayerGameStatsByGameDto,
-  PlayerRecentGameMatchDto,
   SubmitPokerMoveInput,
   SubmitTcgMoveInput,
   SubmitUnoMoveInput,
@@ -56,14 +48,17 @@ import {
   StaleMatchProgressError,
 } from './repository';
 import {
-  createRegisteredRuntimeSession,
-  getRegisteredGameRuntime,
-  resumeRegisteredRuntimeSession,
-} from './runtime';
-import {
-  buildPersistedUnoMatchSnapshotDto,
-  getViewerPlayerId,
-} from './service';
+  buildMatchReplayDto,
+  buildMatchSnapshotDto,
+  buildMatchSummaryDto,
+  buildUnoMatchSnapshotDto,
+} from './match-dto';
+import { buildMatchRealtimeDto } from './match-events';
+import { toMoveRows, toNewMatchRows } from './match-record';
+import { advanceMatch, startMatch } from './match-session';
+import { getViewerPlayerId } from './participants';
+import { buildPlayerGameHistory } from './player-history';
+import { getRegisteredGameRuntime } from './runtime';
 
 type MatchUseCaseError = {
   code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'CONFLICT';
@@ -96,22 +91,7 @@ function createAcceptedAtClock(lastAcceptedAt: string | undefined) {
   };
 }
 
-function isNewerTimestamp(current: string, previous?: string | null) {
-  if (!previous) {
-    return true;
-  }
-
-  return new Date(current).getTime() > new Date(previous).getTime();
-}
-
-function mapMissingIdentity() {
-  return failure<MatchUseCaseError>({
-    code: 'NOT_FOUND',
-    message: 'Match not found.',
-  });
-}
-
-function mapMissingRuntime() {
+function mapMissingMatch() {
   return failure<MatchUseCaseError>({
     code: 'NOT_FOUND',
     message: 'Match not found.',
@@ -125,318 +105,61 @@ function mapStaleMatch() {
   });
 }
 
-async function resolveOwnedIdentity(
-  session: AppSession | null,
-  createGuest: boolean,
-) {
-  return createGuest
-    ? resolveOrCreateMatchOwnerIdentity(session)
-    : resolveExistingMatchOwnerIdentity(session);
-}
-
 function splitSummaries(
   matches: readonly PersistedGameMatchRecord[],
-  buildSummaryDto: (match: PersistedGameMatchRecord) => unknown,
 ): ListGameMatchesResult {
   return {
     active: matches
       .filter((match) => match.status === 'active')
-      .map(buildSummaryDto),
+      .map(buildMatchSummaryDto),
     recent: matches
       .filter((match) => match.status !== 'active')
-      .map(buildSummaryDto),
+      .map(buildMatchSummaryDto),
   };
 }
 
-function createEmptyHistoryTotals(): PlayerGameHistoryTotalsDto {
-  return {
-    matches: 0,
-    wins: 0,
-    losses: 0,
-    draws: 0,
-    abandoned: 0,
-  };
-}
-
-function incrementHistoryTotals(
-  totals: PlayerGameHistoryTotalsDto,
-  outcome: PlayerGameOutcome,
+/** Null when the game or the match is unknown or belongs to other players. */
+async function loadMatchForSession(
+  session: AppSession | null,
+  gameId: GameId,
+  matchId: string,
 ) {
-  totals.matches += 1;
-
-  if (outcome === 'win') {
-    totals.wins += 1;
-  } else if (outcome === 'loss') {
-    totals.losses += 1;
-  } else if (outcome === 'draw') {
-    totals.draws += 1;
-  } else {
-    totals.abandoned += 1;
-  }
-}
-
-function resolveGameName(gameId: string) {
-  return defaultGameCatalog.get(gameId)?.definition.name ?? gameId;
-}
-
-function resolveReplayHref(match: PersistedGameMatchRecord) {
-  if (match.gameId === 'uno-style') {
-    return `/past-games/${match.matchId}`;
-  }
-
-  if (match.gameId === 'texas-holdem') {
-    return `/api/games/poker/matches/${match.matchId}/replay`;
-  }
-
-  if (match.gameId === 'arcane-duel') {
-    return `/api/games/tcg/matches/${match.matchId}/replay`;
-  }
-
-  return null;
-}
-
-function resolvePlayerOutcome(
-  match: PersistedGameMatchRecord,
-  playerId: string,
-): PlayerGameOutcome {
-  if (match.status === 'abandoned') {
-    return 'abandoned';
-  }
-
-  if (!match.result || match.result.winnerIds.length === 0) {
-    return 'draw';
-  }
-
-  return match.result.winnerIds.includes(playerId) ? 'win' : 'loss';
-}
-
-function buildPlayerRecentMatch(
-  match: PersistedGameMatchRecord,
-  accountId: string,
-): PlayerRecentGameMatchDto | null {
-  const participant = match.participants.find(
-    (candidate) =>
-      !candidate.isBot &&
-      candidate.identity.kind === 'account' &&
-      candidate.identity.accountId === accountId,
-  );
-
-  if (!participant || match.status === 'active') {
+  if (!getRegisteredGameRuntime(gameId)) {
     return null;
   }
 
-  const outcome = resolvePlayerOutcome(match, participant.playerId);
-  const playerAnalysis = match.analysis?.generic.players.find(
-    (summary) => summary.playerId === participant.playerId,
-  );
-  const winnerDisplayNames =
-    match.result?.winnerIds.map(
-      (winnerId) =>
-        match.participants.find((candidate) => candidate.playerId === winnerId)
-          ?.displayName ?? winnerId,
-    ) ?? [];
+  const { identity } = await resolveExistingMatchOwnerIdentity(session);
 
-  return {
-    matchId: match.matchId,
-    gameId: match.gameId,
-    gameName: resolveGameName(match.gameId),
-    status: match.status,
-    startedAt: match.startedAt,
-    finishedAt: match.finishedAt,
-    updatedAt: match.updatedAt,
-    playerId: participant.playerId,
-    playerDisplayName: participant.displayName,
-    outcome,
-    replayHref: resolveReplayHref(match),
-    acceptedMoveCount:
-      match.analysis?.generic.acceptedMoveCount ?? match.lastSequence,
-    turnsCompleted: match.analysis?.generic.turnsCompleted ?? 0,
-    durationMs: match.analysis?.generic.durationMs ?? null,
-    playerMovesAccepted: playerAnalysis?.movesAccepted ?? 0,
-    winnerDisplayNames,
-    participants: match.participants,
-  };
-}
-
-function buildPlayerGameHistory(
-  accountId: string,
-  matches: readonly PersistedGameMatchRecord[],
-): PlayerGameHistoryDto {
-  const totals = createEmptyHistoryTotals();
-  const byGame = new Map<string, PlayerGameStatsByGameDto>();
-  const recent: PlayerRecentGameMatchDto[] = [];
-
-  for (const match of matches) {
-    const recentMatch = buildPlayerRecentMatch(match, accountId);
-
-    if (!recentMatch) {
-      continue;
-    }
-
-    recent.push(recentMatch);
-    incrementHistoryTotals(totals, recentMatch.outcome);
-
-    const gameTotals = byGame.get(recentMatch.gameId) ?? {
-      ...createEmptyHistoryTotals(),
-      gameId: recentMatch.gameId,
-      gameName: recentMatch.gameName,
-    };
-    incrementHistoryTotals(gameTotals, recentMatch.outcome);
-    byGame.set(recentMatch.gameId, gameTotals);
+  if (!identity) {
+    return null;
   }
 
-  return {
-    accountId,
-    totals,
-    byGame: [...byGame.values()].sort(
-      (left, right) =>
-        right.matches - left.matches ||
-        left.gameName.localeCompare(right.gameName),
-    ),
-    recent: recent.slice(0, 10),
-  };
-}
+  const match = await loadOwnedGameMatch<PersistedGameMatchRecord>(
+    getDb(),
+    identity,
+    matchId,
+    { gameId },
+  );
 
-function buildMoveRows(
-  match: PersistedGameMatchRecord,
-  previousLastSequence: number,
-) {
-  return match.acceptedMoves
-    .slice(previousLastSequence)
-    .map((acceptedMove) => ({
-      matchId: match.matchId,
-      sequence: acceptedMove.sequence,
-      acceptedAt: new Date(acceptedMove.acceptedAt),
-      playerId: acceptedMove.move.playerId,
-      moveKind: acceptedMove.move.kind,
-      moveJson: acceptedMove.move,
-    }));
-}
-
-function buildMatchInsert(input: PersistedGameMatchRecord) {
-  return {
-    id: input.matchId,
-    gameId: input.gameId,
-    status: input.status,
-    executionMode: input.executionMode,
-    replayFormatVersion: input.replayFormatVersion,
-    startedAt: new Date(input.startedAt),
-    finishedAt: input.finishedAt ? new Date(input.finishedAt) : null,
-    updatedAt: new Date(input.updatedAt),
-    createdAt: new Date(input.createdAt),
-    createdByKind: input.createdBy.kind,
-    createdByAccountId:
-      input.createdBy.kind === 'account' ? input.createdBy.accountId : null,
-    createdByGuestId:
-      input.createdBy.kind === 'guest' ? input.createdBy.guestId : null,
-    initialStateJson: input.initialState,
-    latestStateJson: input.latestState,
-    resultJson: input.result,
-    analysisJson: input.analysis,
-    lastSequence: input.lastSequence,
-  };
-}
-
-function buildParticipantRows(match: PersistedGameMatchRecord) {
-  return match.participants.map((participant) => ({
-    matchId: match.matchId,
-    playerId: participant.playerId,
-    seat: participant.seat,
-    displayName: participant.displayName,
-    identityKind: participant.identity.kind,
-    accountId:
-      participant.identity.kind === 'account'
-        ? participant.identity.accountId
-        : null,
-    guestId:
-      participant.identity.kind === 'guest'
-        ? participant.identity.guestId
-        : null,
-    isBot: participant.isBot,
-  }));
-}
-
-function buildMatchRealtimeDto<TSnapshot>(input: {
-  match: PersistedGameMatchRecord;
-  snapshot: TSnapshot;
-  realtimeInput?: GameMatchRealtimeInput;
-}): PersistedGameMatchRealtimeDto<TSnapshot> {
-  const afterSequence = Math.max(input.realtimeInput?.afterSequence ?? 0, 0);
-  const hasCursor =
-    input.realtimeInput?.afterSequence != null ||
-    input.realtimeInput?.sinceUpdatedAt != null;
-  const hasSequenceChanges = input.match.lastSequence > afterSequence;
-  const hasTimestampChanges =
-    input.realtimeInput?.sinceUpdatedAt != null
-      ? isNewerTimestamp(
-          input.match.updatedAt,
-          input.realtimeInput.sinceUpdatedAt,
-        )
-      : false;
-  const hasChanges = !hasCursor || hasSequenceChanges || hasTimestampChanges;
-  const moveEvents = input.match.acceptedMoves
-    .filter((acceptedMove) => acceptedMove.sequence > afterSequence)
-    .map((acceptedMove) => ({
-      type: 'move.accepted' as const,
-      matchId: input.match.matchId,
-      gameId: input.match.gameId,
-      occurredAt: acceptedMove.acceptedAt,
-      sequence: acceptedMove.sequence,
-      playerId: acceptedMove.move.playerId,
-      moveKind: acceptedMove.move.kind,
-    }));
-
-  return {
-    snapshot: input.snapshot,
-    cursor: {
-      lastSequence: input.match.lastSequence,
-      updatedAt: input.match.updatedAt,
-    },
-    events: hasChanges
-      ? [
-          {
-            type: 'match.updated',
-            matchId: input.match.matchId,
-            gameId: input.match.gameId,
-            occurredAt: input.match.updatedAt,
-            lastSequence: input.match.lastSequence,
-          },
-          ...moveEvents,
-          ...(input.match.status !== 'active'
-            ? [
-                {
-                  type: 'match.finished' as const,
-                  matchId: input.match.matchId,
-                  gameId: input.match.gameId,
-                  occurredAt: input.match.finishedAt ?? input.match.updatedAt,
-                  winnerIds: input.match.result?.winnerIds ?? [],
-                },
-              ]
-            : []),
-        ]
-      : [],
-    hasChanges,
-  };
+  return match ? { identity, match } : null;
 }
 
 export async function listGameMatchesUseCase(
   session: AppSession | null,
   gameId: GameId,
 ): Promise<ServiceResult<ListGameMatchesResult, MatchUseCaseError>> {
-  const runtime = getRegisteredGameRuntime(gameId);
-
-  if (!runtime) {
-    return mapMissingRuntime();
+  if (!getRegisteredGameRuntime(gameId)) {
+    return mapMissingMatch();
   }
 
-  const resolvedIdentity = await resolveOwnedIdentity(session, true);
+  const { identity } = await resolveOrCreateMatchOwnerIdentity(session);
   const matches = await listOwnedGameMatches<PersistedGameMatchRecord>(
     getDb(),
-    resolvedIdentity.identity as MatchOwnerIdentity,
+    identity,
     { gameId },
   );
 
-  return success(splitSummaries(matches, runtime.buildSummaryDto));
+  return success(splitSummaries(matches));
 }
 
 export async function createGameMatchUseCase(
@@ -447,45 +170,30 @@ export async function createGameMatchUseCase(
   const runtime = getRegisteredGameRuntime(gameId);
 
   if (!runtime) {
-    return mapMissingRuntime();
+    return mapMissingMatch();
   }
 
-  const resolvedIdentity = await resolveOwnedIdentity(session, true);
+  const { identity, displayName } =
+    await resolveOrCreateMatchOwnerIdentity(session);
 
   try {
-    const botContext = await runtime.loadBotContext();
+    const chooseBotMove = await runtime.loadBotMoveChooser();
     const snapshot = await getDb().transaction(async (tx) => {
-      const createdAt = isoNow();
-      const matchId = randomUUID();
-      const identity = resolvedIdentity.identity as MatchOwnerIdentity;
-      const participants = runtime.buildParticipants({
-        identity,
-        fallbackDisplayName: resolvedIdentity.displayName,
-        input,
-      });
-      const serverSession = createRegisteredRuntimeSession({
-        runtime,
-        matchId,
-        participants,
-        createInput: input,
-      });
-
-      runtime.processBots(serverSession, participants, botContext);
-
-      const persistedMatch = runtime.buildPersistedRecord({
-        createdAt,
+      const match = startMatch({
+        gameId,
+        createdAt: isoNow(),
         createdBy: identity,
-        participants,
-        session: serverSession,
+        participants: runtime.buildParticipants({
+          identity,
+          fallbackDisplayName: displayName,
+          input,
+        }),
+        chooseBotMove,
       });
 
-      await createGameMatch(tx, {
-        match: buildMatchInsert(persistedMatch),
-        participants: buildParticipantRows(persistedMatch),
-        moves: buildMoveRows(persistedMatch, 0),
-      });
+      await createGameMatch(tx, toNewMatchRows(match));
 
-      return runtime.buildSnapshotDto(persistedMatch, identity);
+      return buildMatchSnapshotDto(match, identity);
     });
 
     return success(snapshot);
@@ -503,35 +211,13 @@ export async function getGameMatchSnapshotUseCase(
   gameId: GameId,
   matchId: string,
 ): Promise<ServiceResult<unknown, MatchUseCaseError>> {
-  const runtime = getRegisteredGameRuntime(gameId);
+  const owned = await loadMatchForSession(session, gameId, matchId);
 
-  if (!runtime) {
-    return mapMissingRuntime();
+  if (!owned) {
+    return mapMissingMatch();
   }
 
-  const resolvedIdentity = await resolveOwnedIdentity(session, false);
-
-  if (!resolvedIdentity.identity) {
-    return mapMissingIdentity();
-  }
-
-  const match = await loadOwnedGameMatch<PersistedGameMatchRecord>(
-    getDb(),
-    resolvedIdentity.identity as MatchOwnerIdentity,
-    matchId,
-    { gameId },
-  );
-
-  if (!match) {
-    return mapMissingIdentity();
-  }
-
-  return success(
-    runtime.buildSnapshotDto(
-      match,
-      resolvedIdentity.identity as MatchOwnerIdentity,
-    ),
-  );
+  return success(buildMatchSnapshotDto(owned.match, owned.identity));
 }
 
 export async function getGameMatchRealtimeUseCase(
@@ -542,36 +228,16 @@ export async function getGameMatchRealtimeUseCase(
 ): Promise<
   ServiceResult<PersistedGameMatchRealtimeDto<unknown>, MatchUseCaseError>
 > {
-  const runtime = getRegisteredGameRuntime(gameId);
+  const owned = await loadMatchForSession(session, gameId, matchId);
 
-  if (!runtime) {
-    return mapMissingRuntime();
-  }
-
-  const resolvedIdentity = await resolveOwnedIdentity(session, false);
-
-  if (!resolvedIdentity.identity) {
-    return mapMissingIdentity();
-  }
-
-  const match = await loadOwnedGameMatch<PersistedGameMatchRecord>(
-    getDb(),
-    resolvedIdentity.identity as MatchOwnerIdentity,
-    matchId,
-    { gameId },
-  );
-
-  if (!match) {
-    return mapMissingIdentity();
+  if (!owned) {
+    return mapMissingMatch();
   }
 
   return success(
     buildMatchRealtimeDto({
-      match,
-      snapshot: runtime.buildSnapshotDto(
-        match,
-        resolvedIdentity.identity as MatchOwnerIdentity,
-      ),
+      match: owned.match,
+      snapshot: buildMatchSnapshotDto(owned.match, owned.identity),
       realtimeInput: input,
     }),
   );
@@ -586,20 +252,19 @@ export async function submitGameMoveUseCase(
   const runtime = getRegisteredGameRuntime(gameId);
 
   if (!runtime) {
-    return mapMissingRuntime();
+    return mapMissingMatch();
   }
 
-  const resolvedIdentity = await resolveOwnedIdentity(session, false);
+  const { identity } = await resolveExistingMatchOwnerIdentity(session);
 
-  if (!resolvedIdentity.identity) {
-    return mapMissingIdentity();
+  if (!identity) {
+    return mapMissingMatch();
   }
 
   try {
     const move = runtime.parseMove(input.move);
-    const botContext = await runtime.loadBotContext();
+    const chooseBotMove = await runtime.loadBotMoveChooser();
     const snapshot = await getDb().transaction(async (tx) => {
-      const identity = resolvedIdentity.identity as MatchOwnerIdentity;
       const persistedMatch = await loadOwnedGameMatch<PersistedGameMatchRecord>(
         tx,
         identity,
@@ -631,26 +296,13 @@ export async function submitGameMoveUseCase(
         });
       }
 
-      const serverSession = resumeRegisteredRuntimeSession({
-        runtime,
+      const updatedMatch = advanceMatch({
         match: persistedMatch,
+        move,
+        chooseBotMove,
         now: createAcceptedAtClock(
           persistedMatch.acceptedMoves.at(-1)?.acceptedAt,
         ),
-      });
-
-      serverSession.submitMove(move);
-      runtime.processBots(
-        serverSession,
-        persistedMatch.participants,
-        botContext,
-      );
-
-      const updatedMatch = runtime.buildPersistedRecord({
-        createdAt: persistedMatch.createdAt,
-        createdBy: persistedMatch.createdBy,
-        participants: persistedMatch.participants,
-        session: serverSession,
       });
 
       await appendGameMatchProgress(tx, {
@@ -665,10 +317,10 @@ export async function submitGameMoveUseCase(
         updatedAt: new Date(updatedMatch.updatedAt),
         lastSequence: updatedMatch.lastSequence,
         previousLastSequence: persistedMatch.lastSequence,
-        moves: buildMoveRows(updatedMatch, persistedMatch.lastSequence),
+        moves: toMoveRows(updatedMatch, persistedMatch.lastSequence),
       });
 
-      return runtime.buildSnapshotDto(updatedMatch, identity);
+      return buildMatchSnapshotDto(updatedMatch, identity);
     });
 
     return success(snapshot);
@@ -706,38 +358,21 @@ export async function getGameReplayUseCase(
   gameId: GameId,
   matchId: string,
 ): Promise<ServiceResult<unknown, MatchUseCaseError>> {
-  const runtime = getRegisteredGameRuntime(gameId);
+  const owned = await loadMatchForSession(session, gameId, matchId);
 
-  if (!runtime) {
-    return mapMissingRuntime();
-  }
-
-  const resolvedIdentity = await resolveOwnedIdentity(session, false);
-
-  if (!resolvedIdentity.identity) {
-    return mapMissingIdentity();
-  }
-
-  const match = await loadOwnedGameMatch<PersistedGameMatchRecord>(
-    getDb(),
-    resolvedIdentity.identity as MatchOwnerIdentity,
-    matchId,
-    { gameId },
-  );
-
-  if (!match) {
-    return mapMissingIdentity();
+  if (!owned) {
+    return mapMissingMatch();
   }
 
   // A replay holds every hand and the shuffle seed.
-  if (match.status === 'active') {
+  if (owned.match.status === 'active') {
     return failure({
       code: 'CONFLICT',
       message: 'Replays are available once the match has ended.',
     });
   }
 
-  return success(runtime.buildReplayDto(match));
+  return success(buildMatchReplayDto(owned.match));
 }
 
 export async function getPlayerGameHistoryUseCase(
@@ -955,16 +590,16 @@ export async function abandonUnoMatchUseCase(
   session: AppSession | null,
   matchId: string,
 ): Promise<ServiceResult<PersistedUnoMatchSnapshotDto, MatchUseCaseError>> {
-  const resolvedIdentity = await resolveOwnedIdentity(session, false);
+  const { identity } = await resolveExistingMatchOwnerIdentity(session);
 
-  if (!resolvedIdentity.identity) {
-    return mapMissingIdentity();
+  if (!identity) {
+    return mapMissingMatch();
   }
 
   const abandon = getDb().transaction(async (tx) => {
     const persistedMatch = await loadOwnedGameMatch<PersistedUnoMatchRecord>(
       tx,
-      resolvedIdentity.identity as MatchOwnerIdentity,
+      identity,
       matchId,
       { gameId: 'uno-style' },
     );
@@ -1000,12 +635,7 @@ export async function abandonUnoMatchUseCase(
       resultJson: abandonedMatch.result,
     });
 
-    return success(
-      buildPersistedUnoMatchSnapshotDto(
-        abandonedMatch,
-        resolvedIdentity.identity as MatchOwnerIdentity,
-      ),
-    );
+    return success(buildUnoMatchSnapshotDto(abandonedMatch, identity));
   });
 
   return abandon.catch((error: unknown) => {

@@ -1,29 +1,87 @@
-import type { GameId, GameMove } from '@repo/game-contracts';
+import {
+  summarizeMatchReplay,
+  type GameId,
+  type GameMove,
+  type MatchReplay,
+} from '@repo/game-contracts';
 import type { GameAdapter } from '@repo/game-engine';
-import { createPokerAdapter } from '@repo/game-poker';
-import { createTcgAdapter } from '@repo/game-tcg';
-import { createUnoAdapter } from '@repo/game-uno';
+import { createPokerAdapter, projectPokerPlayerView } from '@repo/game-poker';
+import type { LocalGameSessionProjectViewInput } from '@repo/game-session';
+import { createTcgAdapter, projectTcgPlayerView } from '@repo/game-tcg';
+import {
+  createUnoAdapter,
+  projectUnoPlayerView,
+  summarizeUnoReplay,
+  type UnoMove,
+  type UnoState,
+} from '@repo/game-uno';
 
-export type RegisteredGameAdapter = GameAdapter<unknown, unknown, GameMove>;
+import type {
+  GameMatchAnalysisRecord,
+  GenericGameMatchAnalysisRecord,
+} from './contracts';
 
-const registeredGameAdapterFactories = {
-  'arcane-duel': () => createTcgAdapter() as unknown as RegisteredGameAdapter,
-  'texas-holdem': () =>
-    createPokerAdapter() as unknown as RegisteredGameAdapter,
-  'uno-style': () => createUnoAdapter() as unknown as RegisteredGameAdapter,
-} as const;
+/** What a persisted match needs to be replayed and shown to one player. */
+export type RegisteredGame = {
+  adapter: GameAdapter<unknown, unknown, GameMove, unknown>;
+  analyzeReplay(
+    replay: MatchReplay<unknown, GameMove>,
+  ): GenericGameMatchAnalysisRecord;
+  /** Leaves out everything the viewing player must not learn. */
+  projectView(
+    input: LocalGameSessionProjectViewInput<unknown, GameMove>,
+  ): unknown;
+};
 
-export function createRegisteredGameAdapter(
-  gameId: GameId,
-): RegisteredGameAdapter | null {
-  const factory =
-    registeredGameAdapterFactories[
-      gameId as keyof typeof registeredGameAdapterFactories
-    ];
-
-  return factory?.() ?? null;
+function analyzeReplay(replay: MatchReplay<unknown, GameMove>) {
+  return { generic: summarizeMatchReplay(replay) };
 }
 
-export function listRegisteredGameIds(): readonly GameId[] {
-  return Object.keys(registeredGameAdapterFactories);
+const registeredGames = {
+  'arcane-duel': {
+    adapter: createTcgAdapter(),
+    analyzeReplay,
+    projectView: projectTcgPlayerView,
+  },
+  'texas-holdem': {
+    adapter: createPokerAdapter(),
+    analyzeReplay,
+    projectView: projectPokerPlayerView,
+  },
+  'uno-style': {
+    adapter: createUnoAdapter(),
+    analyzeReplay: (
+      replay: MatchReplay<UnoState, UnoMove>,
+    ): GameMatchAnalysisRecord => ({
+      generic: summarizeMatchReplay(replay),
+      uno: summarizeUnoReplay(replay),
+    }),
+    projectView: projectUnoPlayerView,
+  },
+};
+
+export type RegisteredGameId = keyof typeof registeredGames;
+
+function isRegisteredGameId(gameId: GameId): gameId is RegisteredGameId {
+  return Object.hasOwn(registeredGames, gameId);
+}
+
+/**
+ * Persisted state and moves are untyped, so the types of the single games end
+ * here. Returns null for a game without server-authoritative matches.
+ */
+export function findRegisteredGame(gameId: GameId): RegisteredGame | null {
+  return isRegisteredGameId(gameId)
+    ? (registeredGames[gameId] as unknown as RegisteredGame)
+    : null;
+}
+
+export function getRegisteredGame(gameId: GameId): RegisteredGame {
+  const game = findRegisteredGame(gameId);
+
+  if (!game) {
+    throw new Error(`Game ${gameId} has no server-authoritative matches.`);
+  }
+
+  return game;
 }

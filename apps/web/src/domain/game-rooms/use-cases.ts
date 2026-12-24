@@ -1,23 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
 import { defaultGameCatalog } from '@repo/game-catalog';
+import type { GameId } from '@repo/game-contracts';
 
 import type { AppSession } from '@/src/auth';
 import { getDb } from '@/src/db/client';
-import { listUnoBotAiProfiles } from '@/src/domain/game-bot-ai/service';
+import { getDefaultPokerBotAiProfiles } from '@/src/domain/game-bot-ai/service';
 import {
-  type PersistedGameMatchRecord,
-  type PersistedPokerMatchRecord,
-  type PersistedUnoMatchRecord,
-} from '@/src/domain/game-matches/contracts';
+  createPokerBotMoveChooser,
+  type BotMoveChooser,
+} from '@/src/domain/game-matches/bots';
+import { isNewerTimestamp } from '@/src/domain/game-matches/match-events';
+import { toNewMatchRows } from '@/src/domain/game-matches/match-record';
+import { startMatch } from '@/src/domain/game-matches/match-session';
+import { buildRoomMatchParticipants } from '@/src/domain/game-matches/participants';
 import { createGameMatch } from '@/src/domain/game-matches/repository';
-import {
-  buildPersistedPokerMatchRecord,
-  buildPersistedUnoMatchRecord,
-  buildRoomMatchParticipants,
-  createPokerMatchSessionFromParticipants,
-  createUnoMatchSessionFromParticipants,
-} from '@/src/domain/game-matches/service';
+import { registeredGameRuntimes } from '@/src/domain/game-matches/runtime';
 import {
   failure,
   success,
@@ -58,14 +56,6 @@ type GameRoomUseCaseError = {
 
 function isoNow() {
   return new Date().toISOString();
-}
-
-function isNewerTimestamp(current: string, previous?: string | null) {
-  if (!previous) {
-    return true;
-  }
-
-  return new Date(current).getTime() > new Date(previous).getTime();
 }
 
 function mapMissingIdentity() {
@@ -127,104 +117,23 @@ function roomCanStart(room: PersistedGameRoomRecord) {
   );
 }
 
-function buildMatchInsert(input: PersistedGameMatchRecord) {
-  return {
-    id: input.matchId,
-    gameId: input.gameId,
-    status: input.status,
-    executionMode: input.executionMode,
-    replayFormatVersion: input.replayFormatVersion,
-    startedAt: new Date(input.startedAt),
-    finishedAt: input.finishedAt ? new Date(input.finishedAt) : null,
-    updatedAt: new Date(input.updatedAt),
-    createdAt: new Date(input.createdAt),
-    createdByKind: input.createdBy.kind,
-    createdByAccountId:
-      input.createdBy.kind === 'account' ? input.createdBy.accountId : null,
-    createdByGuestId:
-      input.createdBy.kind === 'guest' ? input.createdBy.guestId : null,
-    initialStateJson: input.initialState,
-    latestStateJson: input.latestState,
-    resultJson: input.result,
-    analysisJson: input.analysis,
-    lastSequence: input.lastSequence,
-  };
-}
-
-function buildParticipantRows(input: PersistedGameMatchRecord) {
-  return input.participants.map((participant) => ({
-    matchId: input.matchId,
-    playerId: participant.playerId,
-    seat: participant.seat,
-    displayName: participant.displayName,
-    identityKind: participant.identity.kind,
-    accountId:
-      participant.identity.kind === 'account'
-        ? participant.identity.accountId
-        : null,
-    guestId:
-      participant.identity.kind === 'guest'
-        ? participant.identity.guestId
-        : null,
-    isBot: participant.isBot,
-  }));
-}
-
-function buildMoveRows(input: PersistedGameMatchRecord) {
-  return input.acceptedMoves.map((acceptedMove) => ({
-    matchId: input.matchId,
-    sequence: acceptedMove.sequence,
-    acceptedAt: new Date(acceptedMove.acceptedAt),
-    playerId: acceptedMove.move.playerId,
-    moveKind: acceptedMove.move.kind,
-    moveJson: acceptedMove.move,
-  }));
-}
-
-async function buildPersistedMatchFromRoom(input: {
-  room: PersistedGameRoomRecord;
-  createdAt: string;
-}) {
-  const participants = buildRoomMatchParticipants({
-    seats: input.room.participants,
-    maxPlayers: input.room.maxPlayers,
-    botCount: input.room.botCount,
-  });
-
-  if (input.room.gameId === 'uno-style') {
-    const { session } = createUnoMatchSessionFromParticipants({
-      matchId: randomUUID(),
-      participants,
-      botAiProfiles: await listUnoBotAiProfiles(),
-      now: () => input.createdAt,
-    });
-
-    return buildPersistedUnoMatchRecord({
-      createdAt: input.createdAt,
-      createdBy: input.room.createdBy,
-      participants,
-      session,
-    }) satisfies PersistedUnoMatchRecord;
+/**
+ * Rooms can start UNO and poker tables. Poker bots in rooms play the default
+ * profiles; only UNO rooms use the configured ones.
+ */
+function selectRoomBotMoveChooser(
+  gameId: GameId,
+  chooseUnoBotMove: BotMoveChooser,
+) {
+  if (gameId === 'uno-style') {
+    return chooseUnoBotMove;
   }
 
-  if (input.room.gameId === 'texas-holdem') {
-    const { session } = createPokerMatchSessionFromParticipants({
-      matchId: randomUUID(),
-      participants,
-      now: () => input.createdAt,
-    });
-
-    return buildPersistedPokerMatchRecord({
-      createdAt: input.createdAt,
-      createdBy: input.room.createdBy,
-      participants,
-      session,
-    }) satisfies PersistedPokerMatchRecord;
+  if (gameId === 'texas-holdem') {
+    return createPokerBotMoveChooser(getDefaultPokerBotAiProfiles());
   }
 
-  throw new Error(
-    `Online room start is not supported for ${input.room.gameId}.`,
-  );
+  throw new Error(`Online room start is not supported for ${gameId}.`);
 }
 
 function buildGameRoomDto(
@@ -670,6 +579,9 @@ export async function startGameRoomUseCase(
   }
 
   try {
+    // Loaded here because the transaction must not wait for a second connection.
+    const chooseUnoBotMove =
+      await registeredGameRuntimes['uno-style'].loadBotMoveChooser();
     const started = await getDb().transaction(async (tx) => {
       const room = await loadParticipatingGameRoom(
         tx,
@@ -713,20 +625,24 @@ export async function startGameRoomUseCase(
       }
 
       const createdAt = isoNow();
-      const persistedMatch = await buildPersistedMatchFromRoom({
-        room,
+      const match = startMatch({
+        gameId: room.gameId,
         createdAt,
+        createdBy: room.createdBy,
+        participants: buildRoomMatchParticipants({
+          seats: room.participants,
+          maxPlayers: room.maxPlayers,
+          botCount: room.botCount,
+        }),
+        chooseBotMove: selectRoomBotMoveChooser(room.gameId, chooseUnoBotMove),
+        now: () => createdAt,
       });
 
-      await createGameMatch(tx, {
-        match: buildMatchInsert(persistedMatch),
-        participants: buildParticipantRows(persistedMatch),
-        moves: buildMoveRows(persistedMatch),
-      });
+      await createGameMatch(tx, toNewMatchRows(match));
 
       await startPersistedGameRoom(tx, {
         roomId,
-        activeMatchId: persistedMatch.matchId,
+        activeMatchId: match.matchId,
         updatedAt: new Date(createdAt),
       });
 

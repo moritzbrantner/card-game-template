@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import { createRequire } from 'node:module';
 import type { Duplex } from 'node:stream';
@@ -6,15 +5,18 @@ import { parseArgs } from 'node:util';
 
 import next from 'next';
 
-import { getEnv } from '@/src/config/env';
 import { getDb } from '@/src/db/client';
 import type {
   MatchOwnerIdentity,
   PersistedUnoMatchRecord,
 } from '@/src/domain/game-matches/contracts';
+import { buildUnoMatchSnapshotDto } from '@/src/domain/game-matches/match-dto';
 import { subscribeToUnoMatch } from '@/src/domain/game-matches/realtime';
 import { loadOwnedGameMatch } from '@/src/domain/game-matches/repository';
-import { buildPersistedUnoMatchSnapshotDto } from '@/src/domain/game-matches/uno-snapshot';
+import {
+  GUEST_COOKIE_NAME,
+  parseSignedCookieValue,
+} from '@/src/domain/game-matches/signed-cookie';
 
 const require = createRequire(import.meta.url);
 
@@ -40,8 +42,6 @@ type WebSocketModule = {
 
 const WebSocket = require('ws') as WebSocketModule;
 const SESSION_COOKIE_NAME = 'app-session';
-const GUEST_COOKIE_NAME = 'game-guest-id';
-const SESSION_SECRET = getEnv().auth.secret;
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -88,67 +88,16 @@ function getCookieValue(cookieHeader: string | undefined, cookieName: string) {
   return undefined;
 }
 
-function base64UrlDecode(value: string) {
-  return Buffer.from(value, 'base64url').toString('utf8');
-}
-
-function signCookieValue(value: string) {
-  return createHmac('sha256', SESSION_SECRET).update(value).digest('base64url');
-}
-
-function hasValidSignature(encodedValue: string, providedSignature: string) {
-  const expectedSignature = signCookieValue(encodedValue);
-  const providedBuffer = Buffer.from(providedSignature);
-  const expectedBuffer = Buffer.from(expectedSignature);
-
-  return (
-    providedBuffer.length === expectedBuffer.length &&
-    timingSafeEqual(providedBuffer, expectedBuffer)
-  );
-}
-
 function parseSessionUserId(cookieValue: string | undefined) {
-  if (!cookieValue) {
-    return null;
-  }
+  const payload = parseSignedCookieValue(cookieValue);
 
-  const [encodedPayload, providedSignature] = cookieValue.split('.');
-
-  if (
-    !encodedPayload ||
-    !providedSignature ||
-    !hasValidSignature(encodedPayload, providedSignature)
-  ) {
+  if (!payload) {
     return null;
   }
 
   try {
-    const payload = JSON.parse(base64UrlDecode(encodedPayload)) as {
-      user?: { id?: string };
-    };
-    return payload.user?.id ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function parseGuestId(cookieValue: string | undefined) {
-  if (!cookieValue) {
-    return null;
-  }
-
-  const [encodedGuestId, providedSignature] = cookieValue.split('.');
-
-  if (
-    !encodedGuestId ||
-    !providedSignature ||
-    !hasValidSignature(encodedGuestId, providedSignature)
-  ) {
-    return null;
-  }
-
-  try {
-    return base64UrlDecode(encodedGuestId);
+    const session = JSON.parse(payload) as { user?: { id?: string } };
+    return session.user?.id ?? null;
   } catch {
     return null;
   }
@@ -184,7 +133,9 @@ async function authorizeMatchSocket(request: IncomingMessage) {
   const accountId = parseSessionUserId(
     getCookieValue(cookieHeader, SESSION_COOKIE_NAME),
   );
-  const guestId = parseGuestId(getCookieValue(cookieHeader, GUEST_COOKIE_NAME));
+  const guestId = parseSignedCookieValue(
+    getCookieValue(cookieHeader, GUEST_COOKIE_NAME),
+  );
   const identity = accountId
     ? {
         kind: 'account' as const,
@@ -248,7 +199,7 @@ async function main() {
               );
 
               return match
-                ? buildPersistedUnoMatchSnapshotDto(match, authorized.identity)
+                ? buildUnoMatchSnapshotDto(match, authorized.identity)
                 : null;
             },
           );
