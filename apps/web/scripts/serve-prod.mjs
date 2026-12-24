@@ -19,30 +19,6 @@ const runWithNode = path.resolve(
   'run-with-node.sh',
 );
 
-const args = new Map();
-
-for (let index = 2; index < process.argv.length; index += 1) {
-  const current = process.argv[index];
-
-  if (!current.startsWith('--')) {
-    continue;
-  }
-
-  const [key, inlineValue] = current.slice(2).split('=');
-  const nextValue = inlineValue ?? process.argv[index + 1];
-
-  if (inlineValue === undefined && nextValue && !nextValue.startsWith('--')) {
-    args.set(key, nextValue);
-    index += 1;
-    continue;
-  }
-
-  args.set(key, inlineValue ?? 'true');
-}
-
-const host = args.get('host') ?? process.env.HOST ?? '0.0.0.0';
-const port = String(Number(args.get('port') ?? process.env.PORT ?? '3000'));
-
 try {
   await access(nextBuildDir);
   await access(customServerEntry);
@@ -58,10 +34,7 @@ const child = spawn(
   [
     './.next/custom-server/next-websocket-server.mjs',
     '--prod',
-    '--host',
-    host,
-    '--port',
-    port,
+    ...process.argv.slice(2),
   ],
   {
     cwd: appRoot,

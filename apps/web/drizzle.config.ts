@@ -5,8 +5,8 @@ export default {
   out: './drizzle',
   dialect: 'postgresql',
   dbCredentials: {
-    url:
-      process.env.DATABASE_URL ??
-      'postgresql://postgres:postgres@localhost:5432/next_template?schema=public',
+    // `generate` and `check` never connect. `migrate` and `studio` must fail
+    // without DATABASE_URL instead of using some local database.
+    url: process.env.DATABASE_URL ?? '',
   },
 } satisfies Config;

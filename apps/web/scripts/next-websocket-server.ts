@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { createRequire } from 'node:module';
 import type { Duplex } from 'node:stream';
-import { parseArgs } from 'node:util';
 
 import next from 'next';
 
+import { readServerOptions } from '@/scripts/server-address';
+import { getEnv } from '@/src/config/env';
 import { getDb } from '@/src/db/client';
 import type {
   MatchOwnerIdentity,
@@ -43,31 +44,12 @@ type WebSocketModule = {
 const WebSocket = require('ws') as WebSocketModule;
 const SESSION_COOKIE_NAME = 'app-session';
 
-const { values } = parseArgs({
-  args: process.argv.slice(2),
-  options: {
-    dev: {
-      type: 'boolean',
-      default: false,
-    },
-    prod: {
-      type: 'boolean',
-      default: false,
-    },
-    host: {
-      type: 'string',
-      default: process.env.HOST ?? '0.0.0.0',
-    },
-    port: {
-      type: 'string',
-      default: process.env.PORT ?? '3000',
-    },
-  },
-});
-
-const port = Number(values.port);
-const host = values.host;
-const dev = values.dev || !values.prod;
+const { dev, host, port } = readServerOptions(
+  process.argv.slice(2),
+  process.env,
+);
+// Fails at start instead of at the first request when a variable is missing.
+getEnv();
 const wsServer = new WebSocket.Server({ noServer: true });
 
 function getCookieValue(cookieHeader: string | undefined, cookieName: string) {
