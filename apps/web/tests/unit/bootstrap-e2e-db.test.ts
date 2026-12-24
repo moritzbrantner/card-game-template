@@ -170,7 +170,7 @@ case "$subcommand" in
     ;;
   config)
     if [[ "\${1:-}" == "--services" ]]; then
-      printf 'postgres\\npostgres-test\\nmailpit\\nminio\\n'
+      printf 'postgres\\npostgres-test\\nmailpit\\nrustfs\\n'
       exit 0
     fi
     ;;
@@ -267,10 +267,10 @@ exit 0
         `compose -f ${composeFilePath} --project-directory ${appRoot} config --services`,
       );
       expect(dockerLog).toContain(
-        `compose -f ${composeFilePath} --project-directory ${appRoot} up -d postgres-test mailpit minio`,
+        `compose -f ${composeFilePath} --project-directory ${appRoot} up -d postgres-test mailpit rustfs`,
       );
       expect(dockerLog).toContain(
-        `compose -f ${composeFilePath} --project-directory ${appRoot} run --rm -T minio-create-bucket`,
+        `compose -f ${composeFilePath} --project-directory ${appRoot} run --rm -T rustfs-create-bucket`,
       );
       expect(bunLog).toContain('run db:migrate');
       expect(bunLog).toContain('run db:seed:test-users');
