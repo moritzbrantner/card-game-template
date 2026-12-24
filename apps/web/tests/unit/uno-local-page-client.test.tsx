@@ -3,6 +3,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createLocalGameSession } from '@repo/game-session';
+
 import { UnoLocalPageClient } from '@/apps/showcase/components/uno-local-page-client';
 
 const sessionSpies = vi.hoisted(() => ({
@@ -152,8 +154,8 @@ vi.mock('@repo/game-session', () => ({
 
 const labels = {
   activeColorLabel: 'Active color',
-  activeTurnLabel: 'Active turn',
   botLabel: 'Bot',
+  cancelColorAction: 'Cancel',
   cardsLabel: 'cards',
   colors: {
     blue: 'Blue',
@@ -161,23 +163,34 @@ const labels = {
     red: 'Red',
     yellow: 'Yellow',
   },
-  completedMessage: 'Match complete',
   description: 'Play a local match against a deterministic bot.',
   discardPileLabel: 'Discard pile',
   drawPileLabel: 'Draw pile',
   handTitle: 'Your hand',
+  hintChooseColor: 'Choose a color',
+  hintDraw: 'Draw a card',
+  hintDrawnCard: 'Play the drawn card or pass',
+  hintPlay: 'Play {color} or {symbol}',
+  hintPlayColorOnly: 'Play {color}',
   humanLabel: 'Human',
-  inProgressStatus: 'In progress',
   legalActionsTitle: 'Actions',
   localMatchLabel: 'Local bot match',
-  playersTitle: 'Players',
+  newDealAction: 'Deal new cards',
+  recentMovesTitle: 'Last moves',
+  refusedColorOnly: '{card} needs {color}',
+  refusedDrawFour: '{card} needs a hand without {color}',
+  refusedDrawnCard: 'Only the drawn card',
+  refusedMatch: '{card} needs {color} or {symbol}',
   restartAction: 'Restart match',
-  statusLabel: 'Status',
+  resultLost: '{winner} won, {count} left',
+  resultWon: 'You won',
+  rules: 'First rule\nSecond rule',
+  rulesTitle: 'How to play',
+  symbols: { 'draw-two': 'Draw 2', reverse: 'Reverse', skip: 'Skip' },
   tableLabel: 'UNO table',
   title: 'UNO-style',
   turnLabel: 'Turn',
   waitingForPlayers: 'Waiting',
-  winnerLabel: 'Winner',
 };
 
 describe('UnoLocalPageClient', () => {
@@ -197,6 +210,34 @@ describe('UnoLocalPageClient', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Green 2' }));
 
     expect(sessionSpies.submitMove).toHaveBeenCalledWith(playMove);
+  });
+
+  it('says what can be played and why another card is refused', () => {
+    render(<UnoLocalPageClient labels={labels} />);
+
+    expect(screen.getByRole('status').textContent).toBe('Play Green or Skip');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Red 8' }));
+
+    expect(screen.getByRole('status').textContent).toBe(
+      'Red 8 needs Green or Skip',
+    );
+    expect(sessionSpies.submitMove).not.toHaveBeenCalled();
+  });
+
+  it('starts a session with another seed when new cards are dealt', () => {
+    render(<UnoLocalPageClient labels={labels} />);
+    const readSeed = () =>
+      (
+        vi.mocked(createLocalGameSession).mock.lastCall?.[0].setup as {
+          seed: string;
+        }
+      ).seed;
+    const firstSeed = readSeed();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deal new cards' }));
+
+    expect(readSeed()).not.toBe(firstSeed);
   });
 
   it('keeps draw and restart controls connected to the local session', () => {

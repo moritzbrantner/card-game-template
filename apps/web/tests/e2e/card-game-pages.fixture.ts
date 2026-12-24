@@ -113,19 +113,20 @@ class Phase10Page {
   async goto() {
     await gotoAndWaitForHydration(this.page, '/en/phase-10');
     await expect(
-      this.page.getByRole('heading', { name: 'Phase 10 local showcase' }),
+      this.page.getByRole('heading', { name: 'Phase 10-style' }),
     ).toBeVisible();
   }
 
   async configureBotDuelRound() {
-    await this.page.getByRole('button', { name: 'Bot duel' }).click();
+    await this.page.getByText('Change players or phases').click();
+    await this.page.getByRole('button', { name: 'You against a bot' }).click();
     await this.page.getByRole('button', { name: 'Add set' }).click();
     await this.page.getByRole('button', { name: 'Size +' }).nth(0).click();
     await this.page.getByRole('button', { name: 'Size +' }).nth(1).click();
     await this.page.getByRole('button', { name: 'Size +' }).nth(2).click();
     await this.page.getByRole('button', { name: 'Size +' }).nth(2).click();
     await this.page
-      .getByRole('button', { name: 'Start configured round' })
+      .getByRole('button', { name: 'Start a match with these settings' })
       .click();
 
     await expect(

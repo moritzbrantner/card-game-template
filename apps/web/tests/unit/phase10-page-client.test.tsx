@@ -143,16 +143,6 @@ const snapshotState = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@repo/game-catalog', () => ({
-  defaultGameCatalog: {
-    get: vi.fn(() => ({
-      metadata: {
-        route: '/phase-10',
-      },
-    })),
-  },
-}));
-
 vi.mock('@repo/game-phase-10', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@repo/game-phase-10')>()),
   createPhase10Adapter: () => ({ kind: 'phase10-adapter' }),
@@ -171,34 +161,61 @@ vi.mock('@repo/game-session', () => ({
 
 const labels = {
   addPhaseAction: 'Add phase',
-  catalogRouteLabel: 'Catalog route',
-  decreaseSetCountAction: 'Sets -',
+  addRequirementActions: { color: 'Add color', run: 'Add run', set: 'Add set' },
+  botLabel: 'Bot',
+  cardColors: {
+    blue: 'Blue',
+    green: 'Green',
+    red: 'Red',
+    skip: 'Skip',
+    wild: 'Wild',
+    yellow: 'Yellow',
+  },
+  cardsLabel: 'cards',
+  configureTitle: 'Change table',
   decreaseSetSizeAction: 'Size -',
   description: 'Local Phase 10 showcase.',
-  drawPileLabel: 'Draw pile',
-  handTitle: 'Viewer hand',
+  emptyPileLabel: 'Empty',
+  handTitle: 'Your hand',
+  hintDiscard: 'Discard a card. You collect {phase}',
+  hintDraw: 'Take a card',
+  hintLayPhase: 'Lay your phase',
+  hintPhaseLaid: 'Add cards or discard',
   hotseatDescription:
-    'The next turn belongs to {playerId}. Confirm the handoff before revealing that hand on this device.',
+    'The next turn belongs to {player}. Confirm the handoff before revealing that hand on this device.',
   hotseatTitle: 'Hotseat handoff',
-  increaseSetCountAction: 'Sets +',
+  humanLabel: 'Human',
   increaseSetSizeAction: 'Size +',
+  laidCardsTitle: 'Cards on the table',
   legalActionsTitle: 'Legal actions',
   localModeBadge: 'Local session',
   movePhaseEarlierAction: 'Earlier',
   movePhaseLaterAction: 'Later',
+  newDealAction: 'Deal new cards',
   phaseLabel: 'Round target',
+  phaseLaidLabel: 'phase laid',
   phaseConfiguratorDescription: 'Adjust the configured phase order.',
   phaseConfiguratorTitle: 'Phase configurator',
   phaseOrderTitle: 'Phase order',
-  playersTitle: 'Table seats',
+  presetNames: {
+    'bot-duel': 'Bot duel',
+    'hotseat-duo': 'Hotseat duo',
+    'mixed-table': 'Mixed table',
+  },
   presetsTitle: 'Table presets',
+  recentMovesTitle: 'Last moves',
+  refusedBeforeDraw: 'Take a card before discarding {card}',
   removePhaseAction: 'Remove',
+  removeRequirementAction: 'Remove group',
   restartAction: 'Restart round',
+  resultLost: '{winner} won',
+  resultWon: 'You won',
   roundLabel: 'Round',
   revealHandAction: 'Reveal next hand',
+  rules: 'First rule\nSecond rule',
+  rulesTitle: 'How to play',
+  skippedLabel: 'skipped',
   startConfiguredRoundAction: 'Start configured round',
-  statusTitle: 'Round status',
-  subtitle: 'Configurable phases.',
   tableDiscardLabel: 'Discard stack',
   tableDrawLabel: 'Draw stack',
   title: 'Phase 10 local showcase',
@@ -257,8 +274,9 @@ describe('Phase10PageClient', () => {
     expect(
       screen.getByRole('heading', { name: 'Phase 10 local showcase' }),
     ).toBeTruthy();
-    expect(screen.getByText('/phase-10')).toBeTruthy();
 
+    fireEvent.click(screen.getByText('Change table'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mixed table' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Start configured round' }),
     );
@@ -275,6 +293,27 @@ describe('Phase10PageClient', () => {
     expect(sessionSpies.subscribe).toHaveBeenCalled();
     expect(window.location.search).toContain('preset=mixed-table');
     expect(window.location.search).toContain('phases=s3%2Bs3');
+  });
+
+  it('opens on a table against a bot', () => {
+    render(<Phase10PageClient labels={labels} />);
+
+    expect(window.location.search).toContain('preset=bot-duel');
+  });
+
+  it('explains that a card must be drawn before one can be discarded', () => {
+    snapshotState.current.view.legalActions =
+      snapshotState.current.view.legalActions.slice(0, 2);
+
+    render(<Phase10PageClient labels={labels} />);
+    expect(screen.getByRole('status').textContent).toBe('Take a card');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Red 5' }));
+
+    expect(screen.getByRole('status').textContent).toBe(
+      'Take a card before discarding Red 5',
+    );
+    expect(sessionSpies.submitMove).not.toHaveBeenCalled();
   });
 
   it('selects an actionable hand card and routes its move directly', () => {
@@ -323,7 +362,9 @@ describe('Phase10PageClient', () => {
 
     render(<Phase10PageClient labels={labels} />);
 
-    expect(screen.getByText(/The next turn belongs to p2\./)).toBeTruthy();
+    expect(
+      screen.getByText(/The next turn belongs to Phase Bot\./),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reveal next hand' }));
 

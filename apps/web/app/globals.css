@@ -116,6 +116,43 @@ html[data-motion='reduced'] *::after {
   scroll-behavior: auto !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * PlayingCard is laid out for cards 12rem and wider. At hand size only its
+ * artwork fits, so the decoration around it is removed. The component styles
+ * itself with utilities, which is why these rules need !important.
+ */
+.small-playing-card {
+  border-radius: 0.75rem !important;
+}
+
+.small-playing-card .mb-playing-card__frame {
+  inset: 0.2rem !important;
+  border-radius: 0.6rem !important;
+  padding: 0 !important;
+}
+
+.small-playing-card .mb-playing-card__artwork,
+.small-playing-card .mb-playing-card__back {
+  height: 100% !important;
+  min-height: 0 !important;
+  border-radius: 0.55rem !important;
+  padding: 0 !important;
+}
+
+.small-playing-card .mb-playing-card__corner {
+  display: none !important;
+}
+
 @keyframes spin-cube {
   from {
     transform: rotateX(-18deg) rotateY(0deg);
