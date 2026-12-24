@@ -1,6 +1,6 @@
 # Infrastructure
 
-This document describes the backend and environment needs implied by the current product direction.
+The web app contains the backend: accounts, API routes, matches, rooms, and the live updates of matches. It needs PostgreSQL. Mail delivery and an S3-compatible store for profile images are optional.
 
 ## Environments
 
@@ -9,16 +9,15 @@ This document describes the backend and environment needs implied by the current
 - `staging`: pre-production environment for account, matchmaking, and persistence checks
 - `production`: live environment for authenticated players and tracked results
 
-## Required services
+## Services
 
-| Component            | Purpose                                           | Notes                                                |
-| -------------------- | ------------------------------------------------- | ---------------------------------------------------- |
-| Client apps          | Web, desktop, and mobile gameplay surfaces        | Share domain contracts and engine integration        |
-| Auth service         | Player accounts, login, session lifecycle         | Must support the same identity across platforms      |
-| API service          | Game catalog, player profile, match endpoints     | Owns persistence-facing application logic            |
-| Realtime service     | Room presence, move delivery, state fan-out       | Required for online multiplayer                      |
-| Database             | Accounts, profiles, rooms, match records, results | Should support transactional match completion writes |
-| Optional cache/queue | Presence, rate limiting, async processing         | Useful once multiplayer concurrency grows            |
+| Component      | Purpose                                                       | Where                                                     |
+| -------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| Web server     | Pages, API routes, and the WebSocket for UNO-style matches    | `apps/web/scripts/next-websocket-server.ts`               |
+| Database       | Accounts, profiles, rooms, match records, results, job outbox | PostgreSQL, schema in `apps/web/src/db`                   |
+| Outbox worker  | Queued mail and announcements                                 | `bun run jobs:work` in `apps/web`, or the cron endpoint   |
+| Mail           | Account lifecycle mail                                        | Written to the console by default, Mailpit in development |
+| Object storage | Profile images                                                | Any S3-compatible store, MinIO in development             |
 
 ## Data that must persist
 
@@ -31,13 +30,12 @@ This document describes the backend and environment needs implied by the current
 
 ## Environment configuration
 
-Expected secret and config categories:
+- `apps/web/src/config/env.ts` reads and validates the variables of the web app; `apps/web/scripts/server-address.ts` does so for `HOST` and `PORT`
+- `apps/web/.env.example` documents the variables for local development, including the host ports of the Docker services; `apps/web/.env.e2e.example` holds the values of the end-to-end tests
+- the mobile and desktop apps play locally and take no server address
 
-- auth provider credentials
-- database connection string
-- realtime provider credentials or server keys
-- session signing secret
-- storage keys if avatars or media are added later
+Secrets of the subtree sync workflows:
+
 - `GH_SUBTREE_SYNC_TOKEN`
 - `MONOREPO_SUBTREE_DISPATCH_TOKEN`
 
@@ -47,12 +45,6 @@ Expected secret and config categories:
 - online mode should tolerate reconnects and transient client disconnects
 - result persistence should happen on the backend in multiplayer mode
 - the platform should support adding new games without new infrastructure primitives
-
-## Suggested deployment shape
-
-- web app deployed independently
-- backend API and realtime services deployed together or behind a shared gateway
-- desktop and mobile clients consuming the same backend contracts
 
 ## Safety constraints
 

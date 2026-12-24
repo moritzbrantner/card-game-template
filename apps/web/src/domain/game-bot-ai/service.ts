@@ -30,7 +30,7 @@ type Phase10BotAiProfileInput = Partial<
   Record<keyof Phase10BotAiProfile, unknown>
 >;
 
-async function loadProfiles<TProfile>(
+async function listProfiles<TProfile>(
   settingKey: GameSiteSettingKey,
   parse: (value: unknown) => readonly TProfile[],
   fallback: () => readonly TProfile[],
@@ -59,14 +59,6 @@ function isKnownProfileId<TProfile extends { id: string }>(
   return (
     typeof id === 'string' && defaults.some((profile) => profile.id === id)
   );
-}
-
-async function listProfiles<TProfile>(
-  settingKey: GameSiteSettingKey,
-  parse: (value: unknown) => readonly TProfile[],
-  fallback: () => readonly TProfile[],
-) {
-  return loadProfiles(settingKey, parse, fallback);
 }
 
 async function saveProfiles<TProfile extends { id: string }, TInput>(

@@ -142,7 +142,7 @@ afterEach(async () => {
 describe('game matches', () => {
   it('stores and resumes a non-UNO registered game through generic match persistence', async () => {
     const { buildPersistedGameMatchRecord, createReplayFromPersistedMatch } =
-      await import('@/src/domain/game-matches/service');
+      await import('@/src/domain/game-matches/match-record');
     const { createGameMatch, loadOwnedGameMatch } =
       await import('@/src/domain/game-matches/repository');
 

@@ -15,7 +15,7 @@ import type {
   MatchOwnerIdentity,
   PersistedGameMatchRecord,
 } from './contracts';
-import { createRegisteredGameAdapter } from './registry';
+import { findRegisteredGame } from './registry';
 
 type DbExecutor = Pick<
   ReturnType<typeof getDb>,
@@ -76,7 +76,7 @@ function deriveReplayMetadata(
     return null;
   }
 
-  const adapter = createRegisteredGameAdapter(match.gameId);
+  const adapter = findRegisteredGame(match.gameId)?.adapter;
 
   if (!adapter) {
     return null;

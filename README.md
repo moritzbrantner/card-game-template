@@ -38,10 +38,14 @@ Important details:
 
 - `PRODUCT_BRIEF.md`: product scope and success criteria
 - `FEATURES.md`: capability breakdown and release priorities
-- `ARCHITECTURE.md`: intended system boundaries and runtime model
-- `INFRASTRUCTURE.md`: required backend services and environments
+- `ARCHITECTURE.md`: system boundaries, packages, and runtime model
+- `CONTEXT.md`: the terms used for matches, sessions, and games
+- `INFRASTRUCTURE.md`: services, environments, and where configuration is documented
 - `OPERATIONS.md`: deployment and incident handling expectations
-- `DECISIONS.md`: initial architectural decisions
+- `DECISIONS.md` and `docs/adr/`: architectural decisions
+- `MIGRATION.md`: branch promotion and snapshot branches
+- `BENCHMARKS.md`: the build benchmark
+- `PLATFORM_PACKAGES.md`: how shared packages move to their own repositories
 
 ## Core principles
 
@@ -62,15 +66,6 @@ Important details:
 - subtree synchronization still uses `GH_SUBTREE_SYNC_TOKEN` in the monorepo and `MONOREPO_SUBTREE_DISPATCH_TOKEN` in upstream subtree repositories
 - the subtree sync workflow opens or updates a pull request back into `develop`
 
-## Initial product shape
-
-The repository should evolve toward:
-
-- a shared game engine package for deterministic turn-based rules
-- platform apps for desktop, web, and mobile
-- server-side services for authentication, matchmaking or room management, and match persistence
-- reusable contracts for moves, game state, players, and results
-
 ## Current status
 
 The repository structure supports a monorepo with platform-specific apps and shared packages for reusable turn-based game logic.
@@ -79,7 +74,8 @@ Implemented foundation:
 
 - shared contracts for players, games, moves, match state, replay logs, and persisted match summaries
 - deterministic game engine helpers plus local and server-authoritative session runtimes for one accepted action at a time
-- local UNO-style, Texas Hold'em, Arcane Duel, and Tic-Tac-Toe samples shared through the reusable game packages
-- web UNO-style server-authoritative matches with guest/account ownership, persisted move logs, replay inspection, and match history
+- local UNO-style, Texas Hold'em, Arcane Duel, and Phase 10 samples shared through the reusable game packages; Tic-Tac-Toe exists as a rules package without a screen
+- web UNO-style server-authoritative matches with guest/account ownership, persisted move logs, replay inspection, and match history; Texas Hold'em and Arcane Duel use the same matches through their API routes
+- private online rooms for UNO-style and Texas Hold'em matches
 
-Next platform work should focus on generic multi-game persistence, private online rooms, realtime fan-out, and bringing the persisted server-authoritative path to poker and TCG.
+Not connected yet: online play in the mobile and desktop apps, and rooms for Arcane Duel.

@@ -1,13 +1,11 @@
 # Operations
 
-This file captures the intended operating model for the card-game template once backend capabilities are added.
+This file captures the operating model for the card-game template.
 
 ## Deployment model
 
-- web: deploy as a standard web application connected to the shared backend
-- desktop: ship packaged releases that point at environment-specific backend endpoints
-- mobile: ship mobile builds that use the same auth and gameplay APIs as web and desktop
-- backend: deploy API, auth integration, and realtime services together with versioned contracts
+- web: one Node server with pages, API routes, accounts, and match updates over WebSocket (`bun run build`, then `bun run start` in `apps/web`), plus the outbox worker
+- desktop and mobile: packaged releases that play locally and need no backend
 
 ## Release expectations
 
@@ -21,7 +19,7 @@ This file captures the intended operating model for the card-game template once 
 2. disable or roll back broken game definitions
 3. preserve match integrity and result correctness ahead of non-critical UI fixes
 
-## Operational runbooks to add during implementation
+## Operational runbooks still to write
 
 - account login failure handling
 - realtime room desynchronization handling

@@ -11,11 +11,15 @@ If a check cannot run here, say which command you tried, what stopped it, and th
 - Keep the boundary between apps and packages explicit, and the dependency graph free of cycles.
 - Put cross-platform business logic and typed contracts in shared packages, and platform adapters in the app that needs them.
 - When an interface changes, update the shared contract or type before the platform implementations.
+- Game rules, move and state formats, seeds and replays are persisted and shared with the server: changing them breaks stored matches.
+- While a match is active, a response or live update may only contain `buildMatchSnapshotDto` output from `apps/web/src/domain/game-matches`; the raw state holds every hand and the seed.
+- `apps/web` started as a copy of `next-template`. Admin reports, profile, authorization, notifications, site configuration, settings and `apps/web/packages` other than `card-games` are maintained there; do not restructure them here.
+- `bun run lint` in `apps/web` formats the files, then fails on an uncommitted change in `game-session-frame.tsx` or `phase10-page-client.test.tsx`.
 
 ## Commands
 
-- `bun run test:unit`: unit tests (Vitest)
-- `bun run test:integration`: integration tests
+- `bun run test:unit`: unit tests (Node test runner for the packages and scripts, Vitest for web and mobile components)
+- `bun run test:integration`: integration tests; needs Docker
 - `bun run test:e2e`: Playwright end-to-end tests
 - `bun run test`: all three, in that order
 - `bun run lint`

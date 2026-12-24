@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRoomMatchParticipants } from '@/src/domain/game-matches/service';
+import { buildRoomMatchParticipants } from '@/src/domain/game-matches/participants';
 import { registeredGameRuntimes } from '@/src/domain/game-matches/runtime';
 
 describe('game match service', () => {

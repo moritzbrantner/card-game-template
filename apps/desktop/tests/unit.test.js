@@ -4,10 +4,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('desktop renderer uses the preload-backed desktop platform APIs', () => {
-  const source = fs.readFileSync(
-    path.resolve(__dirname, '../src/renderer.ts'),
-    'utf8',
-  );
+  const source = [
+    'renderer.ts',
+    'games/local-game.ts',
+    'games/table.ts',
+    'games/uno-screen.ts',
+    'games/poker-screen.ts',
+    'games/tcg-screen.ts',
+    'screens/documents-screen.ts',
+    'screens/reference-screens.ts',
+    'screens/settings-screen.ts',
+  ]
+    .map((file) =>
+      fs.readFileSync(path.resolve(__dirname, '../src', file), 'utf8'),
+    )
+    .join('\n');
 
   assert.match(source, /@repo\/game-session/);
   assert.match(source, /createUnoScreen/);
