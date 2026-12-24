@@ -199,7 +199,8 @@ function chooseDiscardMove(
   return bestMove;
 }
 
-function isHelpfulDiscard(
+/** Whether a card would bring the player closer to laying the current phase. */
+export function isHelpfulPhase10Card(
   card: Phase10Card | null,
   state: MatchState<Phase10State>,
   playerId: PlayerId,
@@ -252,7 +253,7 @@ export function choosePhase10Move(input: {
 
   if (
     discardDraw &&
-    isHelpfulDiscard(
+    isHelpfulPhase10Card(
       input.state.state.discardPile[input.state.state.discardPile.length - 1] ??
         null,
       input.state,

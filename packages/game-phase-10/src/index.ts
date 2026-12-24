@@ -1,5 +1,9 @@
 export { createPhase10Adapter } from './adapter.ts';
-export { choosePhase10Move, createPhase10Bots } from './bot.ts';
+export {
+  choosePhase10Move,
+  createPhase10Bots,
+  isHelpfulPhase10Card,
+} from './bot.ts';
 export {
   getPhase10ExamplePreset,
   PHASE_10_GAME_VERSION,
@@ -16,6 +20,22 @@ export {
   formatPhase10RequirementLabel,
   getPhase10PhaseRequirements,
 } from './phase-definitions.ts';
+export {
+  addPhase10Phase,
+  addPhase10Requirement,
+  canResizePhase10Requirement,
+  clonePhase10Phases,
+  createDefaultPhase10TableConfig,
+  formatPhase10RequirementSummary,
+  isPhase10ExamplePresetId,
+  movePhase10Phase,
+  parsePhase10PhaseTokens,
+  removePhase10Phase,
+  removePhase10Requirement,
+  resizePhase10Requirement,
+  toPhase10PhaseTokens,
+} from './table-config.ts';
+export type { Phase10TableConfig } from './table-config.ts';
 export type {
   Phase10CatalogEntry,
   Phase10CatalogMetadata,
