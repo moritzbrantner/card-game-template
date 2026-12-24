@@ -1,5 +1,5 @@
 export const navigationBar = {
-  brand: 'Next Template',
+  brand: 'Card Game Template',
   links: {
     home: 'Home',
     about: 'About',

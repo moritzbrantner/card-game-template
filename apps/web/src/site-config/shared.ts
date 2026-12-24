@@ -103,12 +103,12 @@ const SITE_CONFIG_TAG = 'site-config';
 const ACTIVE_ANNOUNCEMENTS_TAG = 'site-announcements';
 
 const siteConfigDefaults: Record<SiteSettingKey, string> = {
-  'site.name': 'Next Template',
+  'site.name': 'Card Game Template',
   'site.url': getEnv().site.url,
-  'seo.defaultTitle': 'Next Template',
-  'seo.titleSuffix': ' | Next Template',
+  'seo.defaultTitle': 'Card Game Template',
+  'seo.titleSuffix': ' | Card Game Template',
   'seo.defaultDescription':
-    'Next.js application with auth, admin examples, and Drizzle/Postgres persistence.',
+    'Play card games against bots in your browser, and use the template to build your own turn-based card game.',
   'seo.defaultOgImage': '',
   'contact.supportEmail': 'support@example.com',
   'analytics.pageVisitRetentionDays': '365',

@@ -7,6 +7,7 @@ import { pastGamesPage } from './past-games-page';
 import { phase10Page } from './phase-10-page';
 import { pokerPage } from './poker-page';
 import { remocnPage } from './remocn-page';
+import { serverRequiredPage } from './server-required-page';
 import { storyPage } from './story-page';
 import { tcgPage } from './tcg-page';
 import { unoPage } from './uno-page';
@@ -19,6 +20,7 @@ const showcaseMessages = {
   CommunicationPage: communicationPage,
   FormsPage: formsPage,
   RemocnPage: remocnPage,
+  ServerRequiredPage: serverRequiredPage,
   StoryPage: storyPage,
   Phase10Page: phase10Page,
   PokerPage: pokerPage,

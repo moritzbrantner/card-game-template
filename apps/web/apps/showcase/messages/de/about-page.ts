@@ -1,9 +1,10 @@
 export const aboutPage = {
-  title: 'Über card-game-template',
+  title: 'Über diese Vorlage',
   description:
-    'Ein wiederverwendbares Fundament für Browser- und Multiplayer-Kartenspiele, ohne die Plattform an ein einzelnes Regelwerk zu koppeln.',
+    'Eine Vorlage für rundenbasierte Kartenspiele im Browser, auf dem Handy oder auf dem Desktop.',
   paragraphOne:
-    'Gemeinsame Pakete besitzen Spielverträge, Kataloge, Grenzen erlaubter Aktionen, Sessions, Persistenz, Bots und Multiplayer-Integration. Einzelne Spiele verwenden diese Verträge und halten ihre Regeln unabhängig testbar.',
+    'Jedes Spiel ist ein Paket mit eigenen Regeln: wie gegeben wird, welche Züge erlaubt sind und wann jemand gewinnt. Gemeinsame Pakete kümmern sich um Züge, Bots, gespeicherte Partien und das Online-Spiel. Ein neues Spiel muss nur seine Regeln mitbringen.',
   paragraphTwo:
-    'Die GitHub-Pages-Beispiele sind ausführbare Demonstrationen dieser Architektur: UNO-artig, Phase-10-artig, Texas Hold’em und Arcane Duel verwenden dasselbe Fundament und behalten zugleich ihre eigenen Domain-Semantiken.',
+    'Das UNO-artige und das Phase-10-artige Spiel kannst du auf dieser Website spielen. Texas Hold’em und das Kartenduell Arcane Duel sind auch enthalten, brauchen aber den Spielserver. Dafür musst du die Vorlage selbst starten.',
+  sourceAction: 'Quellcode auf GitHub',
 };

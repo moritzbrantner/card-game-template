@@ -30,14 +30,27 @@ export async function generateMetadata({
     return {};
   }
 
-  return (
-    resolvedRoute.page.generateMetadata?.({
+  if (resolvedRoute.page.generateMetadata) {
+    return resolvedRoute.page.generateMetadata({
       locale,
       pageId: resolvedRoute.page.id,
       matchedSlug: resolvedRoute.matchedSlug,
       pathname: resolvedRoute.pathname,
-    }) ?? {}
-  );
+    });
+  }
+
+  // Name the tab after the page, using the heading the page itself shows.
+  const { namespace } = resolvedRoute.page;
+  const pageMessages = getMessages(locale, [namespace])[namespace];
+
+  return {
+    ...(typeof pageMessages?.title === 'string'
+      ? { title: pageMessages.title }
+      : {}),
+    ...(typeof pageMessages?.description === 'string'
+      ? { description: pageMessages.description }
+      : {}),
+  };
 }
 
 export default async function PublicPageResolver({

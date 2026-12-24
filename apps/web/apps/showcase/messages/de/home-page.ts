@@ -1,18 +1,25 @@
 export const homePage = {
   gamesLabel: 'Spiele',
+  about: {
+    title: 'Baue dein eigenes Kartenspiel',
+    description:
+      'Beide Spiele gehören zu Card Game Template, einer Vorlage für rundenbasierte Kartenspiele. Sie enthält Regelpakete, Bots und Apps für Web, Handy und Desktop. Beide Spiele laufen in deinem Browser, ohne Konto.',
+    detailsAction: 'Was die Vorlage enthält',
+    sourceAction: 'Quellcode auf GitHub',
+  },
   games: {
     uno: {
       category: 'Ablegespiel',
       title: 'UNO-artig',
       description:
-        'Spiele eine komplette lokale UNO-artige Partie gegen einen deterministischen Bot mit der echten Regel-Engine und zulaessigen Aktionen.',
+        'Lege Karten passend zu Farbe oder Symbol ab und werde deine Hand vor dem Bot los.',
       cta: 'UNO-artig spielen',
     },
     phase10: {
-      category: 'Romme-artiges Spiel',
+      category: 'Rommé-artiges Spiel',
       title: 'Phase-10-artig',
       description:
-        'Spiele lokal mit konfigurierbaren Phasen, deterministischen Bot-Profilen, sichtbaren erlaubten Aktionen und wiederverwendbarem Rundenzustand.',
+        'Sammle die Sätze, die eine Phase verlangt, lege sie aus und werde dann den Rest deiner Hand los. Spiele gegen Bots oder gib das Gerät weiter.',
       cta: 'Phase-10-artig spielen',
     },
     poker: {

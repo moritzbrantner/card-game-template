@@ -1,18 +1,25 @@
 export const homePage = {
   gamesLabel: 'Games',
+  about: {
+    title: 'Build your own card game',
+    description:
+      'These two games come with Card Game Template, a starting point for turn-based card games. It includes the rules packages, bots, and apps for web, phone and desktop. Both games run in your browser, without an account.',
+    detailsAction: 'What the template includes',
+    sourceAction: 'Source code on GitHub',
+  },
   games: {
     uno: {
       category: 'Shedding game',
       title: 'UNO-style',
       description:
-        'Play a complete local UNO-style match against a deterministic bot with the real rules engine and legal actions.',
+        'Match the top card by color or symbol and empty your hand before the bot does.',
       cta: 'Play UNO-style',
     },
     phase10: {
       category: 'Rummy-style game',
       title: 'Phase 10-style',
       description:
-        'Play locally with configurable phase definitions, deterministic bot profiles, visible legal actions, and reusable round state.',
+        'Collect the sets a phase asks for, lay them down, then get rid of the rest of your hand. Play against bots or pass the device to a friend.',
       cta: 'Play Phase 10-style',
     },
     poker: {

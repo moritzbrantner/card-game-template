@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from '@moritzbrantner/ui';
 
+import { repositoryUrl } from '@/apps/showcase/repository';
 import { createTranslator } from '@/src/i18n/messages';
 
 export default async function AboutPage({ locale }: { locale: AppLocale }) {
@@ -23,6 +24,14 @@ export default async function AboutPage({ locale }: { locale: AppLocale }) {
       <CardContent className="space-y-4 text-sm text-zinc-700 dark:text-zinc-300">
         <p>{t('paragraphOne')}</p>
         <p>{t('paragraphTwo')}</p>
+        <p>
+          <a
+            href={repositoryUrl}
+            className="inline-flex min-h-11 items-center font-semibold text-zinc-950 underline underline-offset-4 dark:text-zinc-50"
+          >
+            {t('sourceAction')}
+          </a>
+        </p>
       </CardContent>
     </Card>
   );
