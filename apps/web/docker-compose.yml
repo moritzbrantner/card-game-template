@@ -75,7 +75,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - '${TEST_POSTGRES_PORT:-55435}:5432'
+      - '${TEST_POSTGRES_PORT:-55437}:5432'
     tmpfs:
       - /var/lib/postgresql/data:rw
     healthcheck:

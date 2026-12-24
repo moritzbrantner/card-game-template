@@ -5,11 +5,11 @@ import {
 
 const DEFAULT_E2E_BASE_URL = 'http://127.0.0.1:3006';
 const DEFAULT_AUTH_SECRET = 'e2e-auth-secret-0123456789abcdef';
-const DEFAULT_MAILPIT_UI_PORT = '8025';
+const DEFAULT_MAILPIT_UI_PORT = '8029';
 const DEFAULT_INTERNAL_CRON_SECRET = 'e2e-internal-cron-secret';
 const DEFAULT_S3_HOST = '127.0.0.1';
-const DEFAULT_S3_API_PORT = '9000';
-const DEFAULT_S3_CONSOLE_PORT = '9001';
+const DEFAULT_S3_API_PORT = '9002';
+const DEFAULT_S3_CONSOLE_PORT = '9003';
 const DEFAULT_S3_ROOT_USER = 'rustfsadmin';
 const DEFAULT_S3_ROOT_PASSWORD = 'rustfsadmin';
 const DEFAULT_PROFILE_IMAGE_STORAGE_BUCKET = 'profile-images';
