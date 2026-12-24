@@ -14,33 +14,21 @@ import {
   PlayerHand,
   PlayingCard,
 } from '@moritzbrantner/card-games';
-import { defaultGameCatalog } from '@repo/game-catalog';
 import {
   createLocalGameSession,
   type LocalGameSession,
 } from '@repo/game-session';
 import {
-  addPhase10Phase,
-  addPhase10Requirement,
-  canResizePhase10Requirement,
   clonePhase10Phases,
   createDefaultPhase10TableConfig,
   createPhase10Adapter,
   defaultPhase10Rules,
-  formatPhase10RequirementLabel,
-  formatPhase10RequirementSummary,
   getPhase10ExamplePreset,
   isPhase10ExamplePresetId,
-  movePhase10Phase,
   parsePhase10PhaseTokens,
-  phase10ExamplePresets,
   projectPhase10PlayerView,
-  removePhase10Phase,
-  removePhase10Requirement,
-  resizePhase10Requirement,
   toPhase10PhaseTokens,
   type Phase10Card,
-  type Phase10PhaseDefinition,
   type Phase10Move,
   type Phase10PlayerView,
   type Phase10State,
@@ -53,48 +41,77 @@ import {
   type Phase10BotAiProfile,
 } from '@/src/domain/game-bot-ai/logic';
 import { GameSessionFrame } from './game-session';
+import {
+  describeRecentMoves,
+  fillLabel,
+  HowToPlay,
+  RecentMoves,
+  responsiveHandClassName,
+  TurnHint,
+} from './game-session/table-guidance';
+import {
+  Phase10Configurator,
+  type Phase10ConfiguratorLabels,
+} from './phase-10-configurator';
 
-type Phase10PageLabels = {
-  addPhaseAction: string;
-  catalogRouteLabel: string;
-  decreaseSetCountAction: string;
-  decreaseSetSizeAction: string;
+type Phase10PageLabels = Phase10ConfiguratorLabels & {
+  botLabel: string;
+  cardColors: Record<Phase10Card['color'], string>;
+  cardsLabel: string;
+  configureTitle: string;
   description: string;
-  drawPileLabel: string;
+  emptyPileLabel: string;
   handTitle: string;
+  hintDiscard: string;
+  hintDraw: string;
+  hintLayPhase: string;
+  hintPhaseLaid: string;
   hotseatDescription: string;
   hotseatTitle: string;
-  increaseSetCountAction: string;
-  increaseSetSizeAction: string;
+  humanLabel: string;
+  laidCardsTitle: string;
   legalActionsTitle: string;
   localModeBadge: string;
-  movePhaseEarlierAction: string;
-  movePhaseLaterAction: string;
+  newDealAction: string;
   phaseLabel: string;
-  phaseConfiguratorDescription: string;
-  phaseConfiguratorTitle: string;
+  phaseLaidLabel: string;
   phaseOrderTitle: string;
-  playersTitle: string;
-  presetsTitle: string;
-  removePhaseAction: string;
+  recentMovesTitle: string;
+  refusedBeforeDraw: string;
   restartAction: string;
-  roundLabel: string;
+  resultLost: string;
+  resultWon: string;
   revealHandAction: string;
-  startConfiguredRoundAction: string;
-  statusTitle: string;
-  subtitle: string;
+  roundLabel: string;
+  rules: string;
+  rulesTitle: string;
+  skippedLabel: string;
   tableDiscardLabel: string;
   tableDrawLabel: string;
   title: string;
   waitingForPlayers: string;
 };
 
+// One array for all renders: a new one would start the session over each time.
+const DEFAULT_BOT_AI_PROFILES = getDefaultPhase10BotAiProfiles();
+
+/** Visitors usually open the page alone, so the first table is against a bot. */
+function createFirstTableConfig(): Phase10TableConfig {
+  return { ...createDefaultPhase10TableConfig(), presetId: 'bot-duel' };
+}
+
 function createSession(
   config: Phase10TableConfig,
   botAiProfiles: readonly Phase10BotAiProfile[],
+  dealId: string | null,
 ): LocalGameSession<Phase10State, Phase10Move, Phase10PlayerView> {
   const preset = getPhase10ExamplePreset(config.presetId);
-  const seed = `web-phase-10:${config.presetId}:${toPhase10PhaseTokens(config.phases).join(',')}`;
+  const seed = [
+    'web-phase-10',
+    config.presetId,
+    toPhase10PhaseTokens(config.phases).join(','),
+    ...(dealId ? [dealId] : []),
+  ].join(':');
 
   return createLocalGameSession({
     adapter: createPhase10Adapter(),
@@ -111,47 +128,34 @@ function createSession(
   });
 }
 
-function getCardTone(card: Phase10Card) {
-  switch (card.color) {
-    case 'blue':
-      return 'midnight';
-    case 'green':
-      return 'emerald';
-    case 'red':
-      return 'rose';
-    case 'yellow':
-      return 'classic';
-    case 'wild':
-      return 'midnight';
-    case 'skip':
-      return 'rose';
-    default:
-      return 'classic';
-  }
-}
+const CARD_LOOKS = {
+  blue: { textClassName: 'text-sky-300', tone: 'midnight' },
+  green: { textClassName: 'text-emerald-800', tone: 'emerald' },
+  red: { textClassName: 'text-red-700', tone: 'rose' },
+  skip: { textClassName: 'text-zinc-800', tone: 'classic' },
+  wild: { textClassName: 'text-fuchsia-300', tone: 'midnight' },
+  yellow: { textClassName: 'text-amber-700', tone: 'classic' },
+} as const;
 
-function getCardRank(card: Phase10Card) {
+function getCardSymbol(card: Phase10Card) {
   if (card.kind === 'number') {
     return String(card.value ?? '?');
   }
 
-  return card.kind === 'wild' ? 'W' : 'SK';
+  return card.kind === 'wild' ? '★' : '⊘';
 }
 
-function getCardSubtitle(card: Phase10Card) {
-  if (card.kind === 'wild') {
-    return 'Wildcard';
-  }
+const CARD_SIZE_CLASS_NAMES = {
+  hand: 'w-[4.5rem]! sm:w-24!',
+  laid: 'w-14!',
+  pile: 'w-20! sm:w-24!',
+};
 
-  if (card.kind === 'skip') {
-    return 'Skip turn';
-  }
-
-  return `${card.color} set`;
-}
+// Styled in app/globals.css.
+const SMALL_CARD_CLASS_NAME = 'small-playing-card';
 
 function readPhase10TableConfigFromUrl(): Phase10TableConfig {
-  const fallback = createDefaultPhase10TableConfig();
+  const fallback = createFirstTableConfig();
   const url = new URL(window.location.href);
   const presetId = url.searchParams.get('preset');
 
@@ -170,69 +174,31 @@ function replacePhase10Url(config: Phase10TableConfig) {
   window.history.replaceState({}, '', url);
 }
 
-function renderCard(
-  card: Phase10Card,
-  {
-    compact = false,
-    interactive = false,
-  }: {
-    compact?: boolean;
-    interactive?: boolean;
-  } = {},
-) {
-  return (
-    <PlayingCard
-      key={card.id}
-      aria-label={card.label}
-      artwork={
-        <div className="text-center text-lg font-semibold tracking-tight">
-          {card.kind === 'number'
-            ? card.value
-            : card.kind === 'wild'
-              ? 'Wild'
-              : 'Skip'}
-        </div>
-      }
-      badge={<Badge variant="outline">{card.color}</Badge>}
-      className={compact ? 'w-24 min-w-[6rem]' : 'w-28 min-w-[7rem]'}
-      effect={card.kind === 'wild' ? 'foil' : 'standard'}
-      headline={card.label}
-      interactive={interactive}
-      rank={getCardRank(card)}
-      selected={interactive}
-      size={compact ? 'sm' : 'md'}
-      subtitle={getCardSubtitle(card)}
-      tone={getCardTone(card)}
-    />
-  );
-}
-
 export function Phase10PageClient({
-  botAiProfiles = getDefaultPhase10BotAiProfiles(),
+  botAiProfiles = DEFAULT_BOT_AI_PROFILES,
   labels,
 }: {
   botAiProfiles?: readonly Phase10BotAiProfile[];
   labels: Phase10PageLabels;
 }) {
-  const catalogEntry = defaultGameCatalog.get('phase-10');
   const [hasInitializedFromUrl, setHasInitializedFromUrl] = useState(false);
   const [activeConfig, setActiveConfig] = useState<Phase10TableConfig>(
-    createDefaultPhase10TableConfig,
+    createFirstTableConfig,
   );
   const [draftConfig, setDraftConfig] = useState<Phase10TableConfig>(
-    createDefaultPhase10TableConfig,
+    createFirstTableConfig,
   );
+  const [dealId, setDealId] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState(() =>
-    createSession(
-      createDefaultPhase10TableConfig(),
-      botAiProfiles,
-    ).getSnapshot(),
+    createSession(createFirstTableConfig(), botAiProfiles, null).getSnapshot(),
   );
   const sessionRef = useRef<LocalGameSession<
     Phase10State,
     Phase10Move,
     Phase10PlayerView
   > | null>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
 
   const handleSnapshot = useEffectEvent(
     (
@@ -246,6 +212,7 @@ export function Phase10PageClient({
     ) => {
       startTransition(() => {
         setSnapshot(nextSnapshot);
+        setRefusal(null);
       });
     },
   );
@@ -270,7 +237,7 @@ export function Phase10PageClient({
   }, [activeConfig, hasInitializedFromUrl]);
 
   useEffect(() => {
-    const session = createSession(activeConfig, botAiProfiles);
+    const session = createSession(activeConfig, botAiProfiles, dealId);
     sessionRef.current = session;
 
     const unsubscribe = session.subscribe((nextSnapshot) => {
@@ -285,378 +252,184 @@ export function Phase10PageClient({
         sessionRef.current = null;
       }
     };
-  }, [activeConfig, botAiProfiles]);
+  }, [activeConfig, botAiProfiles, dealId]);
 
-  function updateDraftPhases(
-    update: (
-      phases: readonly Phase10PhaseDefinition[],
-    ) => Phase10PhaseDefinition[],
-  ) {
-    setDraftConfig((current) => ({
-      ...current,
-      phases: update(current.phases),
-    }));
+  const { matchResult, view } = snapshot;
+  const viewer = view.players.find((player) => player.isViewer) ?? null;
+  const playersWithLaidCards = view.players.filter(
+    (player) => player.laidGroups.length > 0,
+  );
+  const legalMoveKinds = new Set(
+    view.legalActions.map((action) => action.move.kind),
+  );
+  const mustDraw = legalMoveKinds.has('draw-card');
+
+  function playerName(playerId: string) {
+    return (
+      view.players.find((player) => player.playerId === playerId)
+        ?.displayName ?? playerId
+    );
   }
 
-  const viewer =
-    snapshot.view.players.find((player) => player.isViewer) ?? null;
+  function turnHint() {
+    if (mustDraw) {
+      return labels.hintDraw;
+    }
+
+    if (legalMoveKinds.has('lay-phase')) {
+      return labels.hintLayPhase;
+    }
+
+    return viewer?.phaseComplete
+      ? labels.hintPhaseLaid
+      : fillLabel(labels.hintDiscard, { phase: view.phaseLabel });
+  }
+
+  function resultText() {
+    const winnerId = matchResult?.winnerIds[0];
+
+    if (!winnerId) {
+      return undefined;
+    }
+
+    const humans = view.players.filter(
+      (player) => player.controller === 'human',
+    );
+
+    return humans.length === 1 && humans[0]?.playerId === winnerId
+      ? labels.resultWon
+      : fillLabel(labels.resultLost, { winner: playerName(winnerId) });
+  }
+
+  function refuseCard(card: Phase10Card) {
+    if (mustDraw) {
+      setRefusal(fillLabel(labels.refusedBeforeDraw, { card: card.label }));
+    }
+  }
+
+  function renderCard(card: Phase10Card, size: 'hand' | 'laid' | 'pile') {
+    const look = CARD_LOOKS[card.color];
+    const inHand = size === 'hand';
+
+    return (
+      <PlayingCard
+        key={card.id}
+        aria-label={card.label}
+        artwork={
+          <div
+            className={cn(
+              'grid justify-items-center gap-1 text-center',
+              look.textClassName,
+            )}
+          >
+            <span
+              className={cn(
+                'font-black leading-none',
+                size === 'laid' ? 'text-2xl' : 'text-3xl sm:text-4xl',
+              )}
+            >
+              {getCardSymbol(card)}
+            </span>
+            <span className="text-[0.7rem] font-bold leading-none">
+              {labels.cardColors[card.color]}
+            </span>
+          </div>
+        }
+        className={cn(SMALL_CARD_CLASS_NAME, CARD_SIZE_CLASS_NAMES[size])}
+        effect={card.kind === 'wild' ? 'foil' : 'standard'}
+        interactive={false}
+        rank={getCardSymbol(card)}
+        size="sm"
+        tone={look.tone}
+        {...(inHand
+          ? {
+              onClick: () => refuseCard(card),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  refuseCard(card);
+                }
+              },
+              role: 'button',
+              tabIndex: 0,
+            }
+          : {})}
+      />
+    );
+  }
+
+  const newDeal = {
+    id: 'new-deal',
+    label: labels.newDealAction,
+    onSelect: () => setDealId(crypto.randomUUID()),
+  };
+  const restart = {
+    id: 'restart',
+    label: labels.restartAction,
+    onSelect: () => {
+      sessionRef.current?.restart();
+    },
+    tone: 'secondary' as const,
+  };
 
   return (
-    <div className="mx-auto flex w-full max-w-[112rem] flex-col gap-6 px-4 py-8 md:px-8">
-      <section className="rounded-[2rem] border border-slate-800 bg-slate-950 p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-white/60">
-              {labels.localModeBadge}
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">
-              {labels.title}
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">
-              {labels.description}
-            </p>
-          </div>
-          {snapshot.view.matchResultBanner ? (
-            <Badge className="border-white/20 bg-white/10 text-white hover:bg-white/10">
-              {snapshot.view.matchResultBanner}
-            </Badge>
-          ) : null}
-        </div>
-
-        <div className="space-y-4">
-          <div className="grid gap-3 rounded-[1.5rem] border border-white/14 bg-black/18 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:grid-cols-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.phaseLabel}
-              </p>
-              <p className="mt-2 text-lg font-semibold text-white">
-                {snapshot.view.phaseLabel}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-white/70">
-                {labels.subtitle}
-              </p>
-              <p className="mt-2 text-sm leading-6 text-white/60">
-                {labels.roundLabel}: {snapshot.view.round}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.catalogRouteLabel}
-              </p>
-              <p className="mt-2 text-lg font-semibold text-white">
-                {catalogEntry?.metadata?.route ?? '/phase-10'}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.drawPileLabel}
-              </p>
-              <p className="mt-2 text-lg font-semibold text-white">
-                {snapshot.view.drawPileCount} cards
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-[1.5rem] border border-white/14 bg-black/18 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="mr-2 text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.presetsTitle}
-              </p>
-              {phase10ExamplePresets.map((preset) => (
-                <Button
-                  key={preset.id}
-                  aria-pressed={preset.id === draftConfig.presetId}
-                  className={cn(
-                    'border-white/16 text-white hover:border-white/26 hover:bg-white/10',
-                    preset.id === draftConfig.presetId
-                      ? 'bg-white text-slate-950 hover:bg-white/90'
-                      : 'bg-transparent',
-                  )}
-                  onClick={() => {
-                    setDraftConfig((current) => ({
-                      ...current,
-                      presetId: preset.id,
-                    }));
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  {preset.label}
-                </Button>
-              ))}
-              <Button
-                className="border-white/16 bg-white text-slate-950 hover:bg-white/90"
-                onClick={() => {
-                  setActiveConfig({
-                    phases: clonePhase10Phases(draftConfig.phases),
-                    presetId: draftConfig.presetId,
-                  });
-                }}
-                size="sm"
-                variant="outline"
-              >
-                {labels.startConfiguredRoundAction}
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-[1.5rem] border border-white/14 bg-black/18 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                  {labels.phaseConfiguratorTitle}
-                </p>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
-                  {labels.phaseConfiguratorDescription}
-                </p>
-              </div>
-              <Button
-                className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                onClick={() => {
-                  updateDraftPhases(addPhase10Phase);
-                }}
-                size="sm"
-                variant="outline"
-              >
-                {labels.addPhaseAction}
-              </Button>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {draftConfig.phases.map((phase, index) => (
-                <div
-                  key={phase.id}
-                  className="rounded-[1.25rem] border border-white/12 bg-black/18 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-white">
-                        {phase.label}
-                      </p>
-                      <p className="text-sm text-white/60">
-                        {labels.phaseOrderTitle} {index + 1} ·{' '}
-                        {formatPhase10RequirementSummary(
-                          phase.requirements ?? [],
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                        disabled={index === 0}
-                        onClick={() => {
-                          updateDraftPhases((phases) =>
-                            movePhase10Phase(phases, index, index - 1),
-                          );
-                        }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {labels.movePhaseEarlierAction}
-                      </Button>
-                      <Button
-                        className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                        disabled={index === draftConfig.phases.length - 1}
-                        onClick={() => {
-                          updateDraftPhases((phases) =>
-                            movePhase10Phase(phases, index, index + 1),
-                          );
-                        }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {labels.movePhaseLaterAction}
-                      </Button>
-                      <Button
-                        className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                        disabled={draftConfig.phases.length === 1}
-                        onClick={() => {
-                          updateDraftPhases((phases) =>
-                            removePhase10Phase(phases, index),
-                          );
-                        }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {labels.removePhaseAction}
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {(['set', 'color', 'run'] as const).map((type) => (
-                      <Button
-                        key={type}
-                        className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                        onClick={() => {
-                          updateDraftPhases((phases) =>
-                            addPhase10Requirement(phases, index, type),
-                          );
-                        }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {type === 'set'
-                          ? 'Add set'
-                          : type === 'color'
-                            ? 'Add color'
-                            : 'Add street'}
-                      </Button>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 space-y-3">
-                    {(phase.requirements ?? []).map(
-                      (requirement, requirementIndex) => (
-                        <div
-                          key={`${phase.id}-${requirementIndex}-${requirement.type}`}
-                          className="flex flex-wrap items-center gap-2 rounded-full border border-white/12 px-3 py-2"
-                        >
-                          <span className="text-sm font-medium text-white">
-                            {formatPhase10RequirementLabel(requirement)}
-                          </span>
-                          <span className="text-sm text-white/60">Size</span>
-                          <Button
-                            className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                            disabled={
-                              !canResizePhase10Requirement(requirement, -1)
-                            }
-                            onClick={() => {
-                              updateDraftPhases((phases) =>
-                                resizePhase10Requirement(
-                                  phases,
-                                  index,
-                                  requirementIndex,
-                                  -1,
-                                ),
-                              );
-                            }}
-                            size="sm"
-                            variant="outline"
-                          >
-                            {labels.decreaseSetSizeAction}
-                          </Button>
-                          <span className="min-w-6 text-center text-sm font-semibold text-white">
-                            {requirement.size}
-                          </span>
-                          <Button
-                            className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                            disabled={
-                              !canResizePhase10Requirement(requirement, 1)
-                            }
-                            onClick={() => {
-                              updateDraftPhases((phases) =>
-                                resizePhase10Requirement(
-                                  phases,
-                                  index,
-                                  requirementIndex,
-                                  1,
-                                ),
-                              );
-                            }}
-                            size="sm"
-                            variant="outline"
-                          >
-                            {labels.increaseSetSizeAction}
-                          </Button>
-                          <Button
-                            className="border-white/16 bg-transparent text-white hover:border-white/26 hover:bg-white/10"
-                            disabled={(phase.requirements ?? []).length === 1}
-                            onClick={() => {
-                              updateDraftPhases((phases) =>
-                                removePhase10Requirement(
-                                  phases,
-                                  index,
-                                  requirementIndex,
-                                ),
-                              );
-                            }}
-                            size="sm"
-                            variant="outline"
-                          >
-                            Remove group
-                          </Button>
-                        </div>
-                      ),
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <div ref={tableRef} className="scroll-mt-20 pb-8">
       <GameSessionFrame
         actions={[
-          ...snapshot.view.legalActions.map((action) => ({
+          ...view.legalActions.map((action) => ({
             id: action.id,
             label: action.label,
             onSelect: () => {
               sessionRef.current?.submitMove(action.move);
             },
           })),
-          {
-            id: 'restart',
-            label: labels.restartAction,
-            onSelect: () => {
-              sessionRef.current?.restart();
-            },
-            tone: 'secondary' as const,
-          },
+          newDeal,
+          restart,
         ]}
         actionsLabel={labels.legalActionsTitle}
-        badges={[
-          {
-            id: 'mode',
-            label: labels.localModeBadge,
-            tone: 'neutral',
-          },
-        ]}
         emptyActionsLabel={labels.waitingForPlayers}
         eyebrow={labels.localModeBadge}
-        participants={snapshot.view.players.map((player) => ({
-          detail: `${player.controller} - ${player.handCount} cards - ${player.phaseLabel}`,
+        participants={view.players.map((player) => ({
+          detail: [
+            player.controller === 'human' ? labels.humanLabel : labels.botLabel,
+            `${player.handCount} ${labels.cardsLabel}`,
+            ...(player.phaseComplete ? [labels.phaseLaidLabel] : []),
+            ...(player.skipped ? [labels.skippedLabel] : []),
+          ].join(' · '),
           displayName: player.displayName,
           id: player.playerId,
-          isActive: player.isActive,
-          isViewer: player.isViewer,
+          isActive: player.isActive && !matchResult,
+          isViewer: player.isViewer && player.controller === 'human',
         }))}
-        result={snapshot.view.matchResultBanner}
+        result={resultText()}
         statusItems={[
           {
-            id: 'status',
-            label: labels.statusTitle,
-            value: snapshot.view.status,
-          },
-          {
-            detail: `${labels.roundLabel}: ${snapshot.view.round}`,
             id: 'phase',
             label: labels.phaseLabel,
-            value: snapshot.view.phaseLabel,
+            value: view.phaseLabel,
           },
           {
-            id: 'draw',
-            label: labels.drawPileLabel,
-            value: `${snapshot.view.drawPileCount} cards`,
+            id: 'round',
+            label: labels.roundLabel,
+            value: view.round,
           },
         ]}
         subtitle={labels.description}
         table={
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-[1.5rem] border border-white/14 bg-black/18 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.tableDrawLabel}
-              </p>
-              <div className="mt-4 flex items-center gap-4">
+          <div className="space-y-6">
+            <div className="flex items-start justify-center gap-10 sm:gap-16">
+              <div className="flex w-28 flex-col items-center text-center">
                 <CardActionPileControl
                   actionTarget="draw-pile"
                   aria-label={labels.tableDrawLabel}
-                  className="p-0"
+                  className="p-0 disabled:opacity-80!"
                 >
                   <PlayingCard
-                    aria-label="Draw pile"
-                    className="w-24 min-w-[6rem]"
+                    aria-label={labels.tableDrawLabel}
+                    back={<span className="text-2xl text-amber-200">✦</span>}
+                    className={cn(
+                      SMALL_CARD_CLASS_NAME,
+                      CARD_SIZE_CLASS_NAMES.pile,
+                    )}
                     face="back"
                     interactive={false}
                     rank="10"
@@ -664,68 +437,50 @@ export function Phase10PageClient({
                     tone="midnight"
                   />
                 </CardActionPileControl>
-                <div className="space-y-1">
-                  <p className="text-xl font-semibold text-white">
-                    {snapshot.view.drawPileCount}
-                  </p>
-                  <p className="text-sm text-white/70">Cards left to draw</p>
-                </div>
+                <p className="mt-3 text-sm font-semibold text-white">
+                  {labels.tableDrawLabel}
+                </p>
+                <p className="text-sm text-white/70">
+                  {view.drawPileCount} {labels.cardsLabel}
+                </p>
               </div>
-            </div>
 
-            <div className="rounded-[1.5rem] border border-white/14 bg-black/18 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
-                {labels.tableDiscardLabel}
-              </p>
-              <div className="mt-4 flex items-center gap-4">
+              <div className="flex w-28 flex-col items-center text-center">
                 <CardActionPileControl
                   actionTarget="discard-pile"
                   aria-label={labels.tableDiscardLabel}
-                  className="p-0"
+                  className="p-0 disabled:opacity-80!"
                 >
-                  {snapshot.view.discardTop ? (
-                    renderCard(snapshot.view.discardTop, { compact: true })
+                  {view.discardTop ? (
+                    renderCard(view.discardTop, 'pile')
                   ) : (
-                    <PlayingCard
-                      aria-label="Empty discard pile"
-                      className="w-24 min-w-[6rem]"
-                      face="back"
-                      interactive={false}
-                      rank="0"
-                      size="sm"
-                      tone="classic"
-                    />
+                    <span className="grid aspect-[5/7] w-20 place-items-center rounded-xl border border-dashed border-white/30 text-sm text-white/70 sm:w-24">
+                      {labels.emptyPileLabel}
+                    </span>
                   )}
                 </CardActionPileControl>
-                <div className="space-y-1">
-                  <p className="text-xl font-semibold text-white">
-                    {snapshot.view.discardTop?.label ?? 'Empty pile'}
-                  </p>
-                  <p className="text-sm text-white/70">
-                    {snapshot.view.status}
-                  </p>
-                </div>
+                <p className="mt-3 text-sm font-semibold text-white">
+                  {labels.tableDiscardLabel}
+                </p>
+                <p className="text-sm text-white/70">
+                  {view.discardTop?.label ?? labels.emptyPileLabel}
+                </p>
               </div>
             </div>
-          </div>
-        }
-        aside={
-          <div className="space-y-4">
+
             {snapshot.pendingHotseatPlayerId ? (
               <div className="rounded-[1.25rem] border border-amber-200/30 bg-amber-50/10 p-4 text-white">
-                <p className="text-sm font-semibold">{labels.hotseatTitle}</p>
-                <p className="mt-2 text-sm leading-6 text-white/76">
-                  {labels.hotseatDescription.replace(
-                    '{playerId}',
-                    snapshot.pendingHotseatPlayerId,
-                  )}
+                <p className="font-semibold">{labels.hotseatTitle}</p>
+                <p className="mt-2 leading-6 text-white/80">
+                  {fillLabel(labels.hotseatDescription, {
+                    player: playerName(snapshot.pendingHotseatPlayerId),
+                  })}
                 </p>
                 <Button
-                  className="mt-4 border-white/16 bg-white text-slate-950 hover:bg-white/90"
+                  className="mt-4 min-h-11 border-white/16 bg-white text-slate-950 hover:bg-white/90"
                   onClick={() => {
                     sessionRef.current?.confirmHotseat();
                   }}
-                  size="sm"
                   variant="outline"
                 >
                   {labels.revealHandAction}
@@ -733,122 +488,111 @@ export function Phase10PageClient({
               </div>
             ) : null}
 
+            {viewer && !matchResult ? (
+              <TurnHint
+                text={refusal ?? turnHint()}
+                tone={refusal ? 'refused' : 'info'}
+              />
+            ) : null}
+
+            {viewer?.visibleCards.length ? (
+              <section aria-labelledby="hand-heading">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h3
+                    id="hand-heading"
+                    className="text-sm font-semibold uppercase tracking-[0.18em] text-white/70"
+                  >
+                    {labels.handTitle}
+                  </h3>
+                  <p className="text-sm text-white/70">
+                    {viewer.displayName} · {viewer.visibleCards.length}{' '}
+                    {labels.cardsLabel}
+                  </p>
+                </div>
+                <PlayerHand
+                  aria-label={labels.handTitle}
+                  className={responsiveHandClassName}
+                  curve={2}
+                  hoverLift={10}
+                  overlap={10}
+                  spreadDegrees={6}
+                >
+                  {viewer.visibleCards.map((card) => renderCard(card, 'hand'))}
+                </PlayerHand>
+              </section>
+            ) : null}
+
+            {playersWithLaidCards.length > 0 ? (
+              <section>
+                <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-white/70">
+                  {labels.laidCardsTitle}
+                </h3>
+                <div className="mt-3 flex flex-wrap gap-x-8 gap-y-4">
+                  {playersWithLaidCards.flatMap((player) =>
+                    player.laidGroups.map((group, index) => (
+                      <div key={`${player.playerId}-${index}`}>
+                        <p className="text-sm text-white/80">
+                          {player.displayName}: {group.label}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {group.cards.map((card) => renderCard(card, 'laid'))}
+                        </div>
+                      </div>
+                    )),
+                  )}
+                </div>
+              </section>
+            ) : null}
+
+            <RecentMoves
+              moves={describeRecentMoves(snapshot.history, view.players)}
+              title={labels.recentMovesTitle}
+            />
+          </div>
+        }
+        aside={
+          view.phaseOrder.length > 1 ? (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/60">
+              <h3 className="text-sm font-semibold text-white">
                 {labels.phaseOrderTitle}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {snapshot.view.phaseOrder.map((phaseLabel, index) => (
+              </h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {view.phaseOrder.map((phaseLabel, index) => (
                   <Badge
                     key={`${phaseLabel}-${index}`}
                     className="border-white/18 bg-white/10 text-white hover:bg-white/10"
                     variant="outline"
                   >
-                    {index + 1}. {phaseLabel}
+                    {phaseLabel}
                   </Badge>
                 ))}
               </div>
             </div>
-          </div>
+          ) : undefined
         }
-        title={labels.statusTitle}
-        footer={
-          <div className="grid gap-6 2xl:grid-cols-[minmax(0,1.45fr)_minmax(22rem,0.7fr)]">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-              <h3 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                {labels.handTitle}
-              </h3>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
-                {viewer
-                  ? `${viewer.displayName} can currently inspect ${viewer.visibleCards.length} cards.`
-                  : 'The current hand is hidden until the next local player confirms takeover.'}
-              </p>
-              <div className="mt-4">
-                {viewer?.visibleCards.length ? (
-                  <PlayerHand
-                    aria-label={`${viewer.displayName} hand`}
-                    className="-mx-2 px-2"
-                    curve={10}
-                    overlap={36}
-                    spreadDegrees={12}
-                  >
-                    {viewer.visibleCards.map((card) => renderCard(card))}
-                  </PlayerHand>
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-zinc-300 p-6 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
-                    {labels.waitingForPlayers}
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-              <h3 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                {labels.playersTitle}
-              </h3>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
-                Each seat reflects the local round state projected from the
-                shared Phase 10 engine.
-              </p>
-              <div className="mt-4 space-y-3">
-                {snapshot.view.players.map((player) => (
-                  <div
-                    key={player.playerId}
-                    className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-zinc-950 dark:text-zinc-50">
-                        {player.displayName}
-                      </p>
-                      <Badge variant={player.isActive ? 'default' : 'outline'}>
-                        {player.controller}
-                      </Badge>
-                      {player.phaseComplete ? (
-                        <Badge variant="secondary">Phase laid</Badge>
-                      ) : null}
-                      {player.skipped ? (
-                        <Badge variant="destructive">Skipped</Badge>
-                      ) : null}
-                    </div>
-                    <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">
-                      {player.handCount} cards remaining
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
-                      {player.phaseLabel}
-                    </p>
-
-                    {player.laidGroups.length > 0 ? (
-                      <div className="mt-3 space-y-3">
-                        {player.laidGroups.map((group, index) => (
-                          <div
-                            key={`${player.playerId}-${index}`}
-                            className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950"
-                          >
-                            <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
-                              {group.label}
-                            </p>
-                            <PlayerHand
-                              aria-label={`${player.displayName} laid group ${index + 1}`}
-                              className="mt-3"
-                              curve={8}
-                              overlap={30}
-                              spreadDegrees={10}
-                            >
-                              {group.cards.map((card) =>
-                                renderCard(card, { compact: true }),
-                              )}
-                            </PlayerHand>
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </section>
-          </div>
-        }
+        title={labels.title}
       />
+      <HowToPlay rules={labels.rules} title={labels.rulesTitle} />
+      <details className="mt-2">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center font-semibold text-zinc-950 underline underline-offset-4 dark:text-zinc-50">
+          {labels.configureTitle}
+        </summary>
+        <div className="mt-2">
+          <Phase10Configurator
+            config={draftConfig}
+            labels={labels}
+            onChange={setDraftConfig}
+            onStart={() => {
+              setActiveConfig({
+                phases: clonePhase10Phases(draftConfig.phases),
+                presetId: draftConfig.presetId,
+              });
+              // The table is above the form that was just submitted.
+              tableRef.current?.scrollIntoView?.();
+            }}
+          />
+        </div>
+      </details>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { CardActionPileControl, PlayerHand } from '@moritzbrantner/card-games';
+import { cn } from '@moritzbrantner/ui';
 import {
   createLocalGameSession,
   type LocalGameSession,
@@ -13,6 +14,7 @@ import {
   defaultUnoRules,
   getUnoExamplePreset,
   projectUnoPlayerView,
+  type UnoCard,
   type UnoColor,
   type UnoDirectPlayActionView,
   type UnoMove,
@@ -27,30 +29,49 @@ import {
   UnoColorBadge,
 } from '@/components/uno-card-visuals';
 import { GameSessionFrame } from './game-session';
+import {
+  describeRecentMoves,
+  fillLabel,
+  HowToPlay,
+  RecentMoves,
+  responsiveHandClassName,
+  TurnHint,
+} from './game-session/table-guidance';
 
 type UnoLocalPageLabels = {
   activeColorLabel: string;
-  activeTurnLabel: string;
   botLabel: string;
+  cancelColorAction: string;
   cardsLabel: string;
   colors: Record<UnoColor, string>;
-  completedMessage: string;
   description: string;
   discardPileLabel: string;
   drawPileLabel: string;
   handTitle: string;
+  hintChooseColor: string;
+  hintDraw: string;
+  hintDrawnCard: string;
+  hintPlay: string;
+  hintPlayColorOnly: string;
   humanLabel: string;
-  inProgressStatus: string;
   legalActionsTitle: string;
   localMatchLabel: string;
-  playersTitle: string;
+  newDealAction: string;
+  recentMovesTitle: string;
+  refusedColorOnly: string;
+  refusedDrawFour: string;
+  refusedDrawnCard: string;
+  refusedMatch: string;
   restartAction: string;
-  statusLabel: string;
+  resultLost: string;
+  resultWon: string;
+  rules: string;
+  rulesTitle: string;
+  symbols: Record<'draw-two' | 'reverse' | 'skip', string>;
   tableLabel: string;
   title: string;
   turnLabel: string;
   waitingForPlayers: string;
-  winnerLabel: string;
 };
 
 type PendingColorChoice = {
@@ -59,14 +80,12 @@ type PendingColorChoice = {
 };
 
 const PRESET_ID = 'bot-duel' as const;
+const FIRST_DEAL_SEED = 'web-preview:uno:bot-duel';
 
-function createPreviewSession(): LocalGameSession<
-  UnoState,
-  UnoMove,
-  UnoPlayerView
-> {
+function createPreviewSession(
+  seed: string,
+): LocalGameSession<UnoState, UnoMove, UnoPlayerView> {
   const preset = getUnoExamplePreset(PRESET_ID);
-  const seed = 'web-preview:uno:bot-duel';
 
   return createLocalGameSession({
     adapter: createUnoAdapter(),
@@ -95,6 +114,18 @@ function colorChoiceActions(actions: readonly UnoDirectPlayActionView[]) {
   });
 }
 
+/** The number or action a card can be matched by, besides its color. */
+function matchingSymbol(
+  card: UnoCard | null,
+  symbols: UnoLocalPageLabels['symbols'],
+) {
+  if (!card || card.kind === 'wild' || card.kind === 'wild-draw-four') {
+    return null;
+  }
+
+  return card.kind === 'number' ? String(card.value) : symbols[card.kind];
+}
+
 export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
   const sessionRef = useRef<LocalGameSession<
     UnoState,
@@ -102,19 +133,22 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
     UnoPlayerView
   > | null>(null);
   const applyingMoveRef = useRef(false);
+  const [seed, setSeed] = useState(FIRST_DEAL_SEED);
   const [isApplyingMove, setIsApplyingMove] = useState(false);
   const [pendingColorChoice, setPendingColorChoice] =
     useState<PendingColorChoice | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState(() =>
-    createPreviewSession().getSnapshot(),
+    createPreviewSession(FIRST_DEAL_SEED).getSnapshot(),
   );
 
   useEffect(() => {
-    const session = createPreviewSession();
+    const session = createPreviewSession(seed);
     sessionRef.current = session;
     const unsubscribe = session.subscribe((nextSnapshot) => {
       setSnapshot(nextSnapshot);
       setPendingColorChoice(null);
+      setRefusal(null);
       requestAnimationFrame(() => {
         applyingMoveRef.current = false;
         setIsApplyingMove(false);
@@ -124,19 +158,20 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
     setSnapshot(session.getSnapshot());
 
     return unsubscribe;
-  }, []);
+  }, [seed]);
 
-  const humanPlayer = snapshot.view.players.find(
+  const { matchResult, view } = snapshot;
+  const humanPlayer = view.players.find(
     (player) => player.controller === 'human',
   );
-  const activePlayer = snapshot.view.players.find(
-    (player) => player.playerId === snapshot.view.activePlayerId,
+  const activePlayer = view.players.find(
+    (player) => player.playerId === view.activePlayerId,
   );
-  const winnerPlayer = snapshot.matchResult
-    ? snapshot.view.players.find(
-        (player) => player.playerId === snapshot.matchResult?.winnerIds[0],
-      )
-    : null;
+  const activeColor = labels.colors[view.activeColor];
+  const symbol = matchingSymbol(view.discardTop, labels.symbols);
+  const hasDrawnCard = view.legalActions.some(
+    (action) => action.move.kind === 'pass',
+  );
 
   function submitMove(move: UnoMove) {
     const session = sessionRef.current;
@@ -158,10 +193,39 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
     }
   }
 
+  function explainRefusal(card: UnoVisibleCardView) {
+    if (hasDrawnCard) {
+      return labels.refusedDrawnCard;
+    }
+
+    const values = {
+      card: card.label,
+      color: activeColor,
+      symbol: symbol ?? '',
+    };
+
+    if (card.kind === 'wild-draw-four') {
+      return fillLabel(labels.refusedDrawFour, values);
+    }
+
+    return fillLabel(
+      symbol ? labels.refusedMatch : labels.refusedColorOnly,
+      values,
+    );
+  }
+
   function handleCardPlay(card: UnoVisibleCardView) {
-    if (isApplyingMove || !card.directPlay) {
+    if (isApplyingMove) {
       return;
     }
+
+    if (!card.directPlay) {
+      setPendingColorChoice(null);
+      setRefusal(explainRefusal(card));
+      return;
+    }
+
+    setRefusal(null);
 
     if (card.directPlay.promptsForColorChoice) {
       setPendingColorChoice({
@@ -185,141 +249,206 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
     sessionRef.current?.restart();
   }
 
-  const winnerText = snapshot.matchResult
-    ? `${labels.winnerLabel}: ${winnerPlayer?.displayName ?? snapshot.matchResult.winnerIds[0]}`
-    : labels.inProgressStatus;
-  const nonCardActions = snapshot.view.legalActions.filter(
-    (action) => action.move.kind !== 'play-card',
-  );
+  function dealNewCards() {
+    setPendingColorChoice(null);
+    setRefusal(null);
+    setSeed(`${FIRST_DEAL_SEED}:${crypto.randomUUID()}`);
+  }
+
+  function turnHint() {
+    if (pendingColorChoice) {
+      return labels.hintChooseColor;
+    }
+
+    if (hasDrawnCard) {
+      return labels.hintDrawnCard;
+    }
+
+    if (!humanPlayer?.visibleCards.some((card) => card.directPlay)) {
+      return labels.hintDraw;
+    }
+
+    return fillLabel(symbol ? labels.hintPlay : labels.hintPlayColorOnly, {
+      color: activeColor,
+      symbol: symbol ?? '',
+    });
+  }
+
+  function resultText() {
+    const winnerId = matchResult?.winnerIds[0];
+
+    if (!winnerId) {
+      return undefined;
+    }
+
+    return winnerId === humanPlayer?.playerId
+      ? labels.resultWon
+      : fillLabel(labels.resultLost, {
+          count: String(humanPlayer?.handCount ?? 0),
+          winner:
+            view.players.find((player) => player.playerId === winnerId)
+              ?.displayName ?? winnerId,
+        });
+  }
+
+  const newDeal = {
+    id: 'new-deal',
+    label: labels.newDealAction,
+    disabled: isApplyingMove,
+    onSelect: dealNewCards,
+  };
+  const restart = {
+    id: 'restart',
+    label: labels.restartAction,
+    disabled: isApplyingMove,
+    onSelect: restartMatch,
+    tone: 'secondary' as const,
+  };
 
   return (
     <div className="pb-8">
       <GameSessionFrame
         actions={[
-          ...nonCardActions.map((action) => ({
-            id: action.id,
-            label: action.label,
-            disabled: isApplyingMove,
-            onSelect: () => submitMove(action.move),
-          })),
-          {
-            id: 'restart',
-            label: labels.restartAction,
-            disabled: isApplyingMove,
-            onSelect: restartMatch,
-            tone: 'secondary' as const,
-          },
+          ...view.legalActions
+            .filter((action) => action.move.kind !== 'play-card')
+            .map((action) => ({
+              id: action.id,
+              label: action.label,
+              disabled: isApplyingMove,
+              onSelect: () => submitMove(action.move),
+            })),
+          newDeal,
+          restart,
         ]}
         actionsLabel={labels.legalActionsTitle}
-        badges={[
-          {
-            id: 'mode',
-            label: labels.localMatchLabel,
-            tone: 'neutral',
-          },
-        ]}
-        emptyActionsLabel={
-          snapshot.matchResult
-            ? labels.completedMessage
-            : labels.waitingForPlayers
-        }
+        emptyActionsLabel={labels.waitingForPlayers}
         eyebrow={labels.localMatchLabel}
-        participants={snapshot.view.players.map((player) => ({
+        participants={view.players.map((player) => ({
           detail: `${player.controller === 'human' ? labels.humanLabel : labels.botLabel} · ${player.handCount} ${labels.cardsLabel}`,
           displayName: player.displayName,
           id: player.playerId,
-          isActive: player.isActive,
-          isActor: player.isActor,
-          isViewer: player.isViewer,
+          isActive: player.isActive && !matchResult,
+          isActor: player.isActor && !player.isActive,
+          isViewer: player.controller === 'human',
         }))}
         pending={isApplyingMove}
-        result={snapshot.matchResult ? winnerText : undefined}
-        statusItems={[
-          {
-            id: 'turn',
-            label: labels.turnLabel,
-            value: activePlayer?.displayName ?? snapshot.view.activePlayerId,
-          },
-          {
-            id: 'color',
-            label: labels.activeColorLabel,
-            value: (
-              <UnoColorBadge
-                color={snapshot.view.activeColor}
-                label={labels.colors[snapshot.view.activeColor]}
-              />
-            ),
-          },
-          {
-            id: 'status',
-            label: labels.statusLabel,
-            value: winnerText,
-          },
-        ]}
+        result={resultText()}
+        statusItems={
+          matchResult
+            ? []
+            : [
+                {
+                  id: 'turn',
+                  label: labels.turnLabel,
+                  value: activePlayer?.displayName ?? view.activePlayerId,
+                },
+                {
+                  id: 'color',
+                  label: labels.activeColorLabel,
+                  value: (
+                    <UnoColorBadge
+                      color={view.activeColor}
+                      label={activeColor}
+                    />
+                  ),
+                },
+              ]
+        }
         subtitle={labels.description}
         table={
-          <div aria-label={labels.tableLabel} className="space-y-9">
-            <div className="flex flex-wrap items-start justify-center gap-10 sm:gap-16">
-              <div className="text-center">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
-                  {labels.drawPileLabel}
-                </p>
-                <CardActionPileControl
-                  actionTarget="draw-pile"
-                  aria-label={labels.drawPileLabel}
-                  className="p-0 text-left"
-                >
-                  <HiddenUnoCardStack
-                    cardCount={snapshot.view.drawPileCount}
-                    label={labels.drawPileLabel}
-                    compact
-                    className="justify-center text-white"
-                  />
-                </CardActionPileControl>
-              </div>
+          <div aria-label={labels.tableLabel} className="space-y-6">
+            <div className="flex items-start justify-center gap-8 sm:gap-16">
+              <CardActionPileControl
+                actionTarget="draw-pile"
+                aria-label={labels.drawPileLabel}
+                className="p-0 text-left disabled:opacity-80!"
+              >
+                <HiddenUnoCardStack
+                  cardCount={view.drawPileCount}
+                  label={labels.drawPileLabel}
+                  compact
+                  cardClassName="max-sm:w-20! max-sm:min-w-0!"
+                  className="flex-col justify-center gap-0! text-center text-white"
+                />
+              </CardActionPileControl>
 
-              <div className="text-center">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
-                  {labels.discardPileLabel}
-                </p>
-                {snapshot.view.discardTop ? (
+              <div className="flex flex-col items-center pt-1.5 text-center">
+                {view.discardTop ? (
                   <UnoCardVisual
-                    card={snapshot.view.discardTop}
+                    card={view.discardTop}
+                    className="max-sm:w-20! max-sm:min-w-0!"
                     interactive={false}
                     variant="compact"
                   />
                 ) : (
-                  <div className="grid aspect-[5/7] w-24 place-items-center rounded-2xl border border-dashed border-white/20 text-sm text-white/40">
+                  <div className="grid aspect-[5/7] w-20 place-items-center rounded-2xl border border-dashed border-white/20 text-sm text-white/60 sm:w-24">
                     —
                   </div>
                 )}
+                <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-white/60">
+                  {labels.discardPileLabel}
+                </p>
+                <p className="mt-1 text-sm font-medium text-white">
+                  {view.discardTop?.label}
+                </p>
               </div>
             </div>
 
-            <section
-              aria-labelledby="hand-heading"
-              className="border-t border-white/10 pt-6"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h3
-                  id="hand-heading"
-                  className="text-sm font-semibold uppercase tracking-[0.18em] text-white/60"
-                >
-                  {labels.handTitle}
-                </h3>
-                {humanPlayer ? (
-                  <p className="text-xs text-white/45">
-                    {humanPlayer.handCount} {labels.cardsLabel}
-                    {humanPlayer.isActive ? ` · ${labels.activeTurnLabel}` : ''}
-                  </p>
-                ) : null}
-              </div>
+            {matchResult ? null : (
+              <TurnHint
+                text={refusal ?? turnHint()}
+                tone={refusal ? 'refused' : 'info'}
+              />
+            )}
 
-              {humanPlayer?.visibleCards.length ? (
+            {pendingColorChoice ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {colorChoiceActions(pendingColorChoice.actions).map(
+                  (action) => (
+                    <button
+                      key={action.id}
+                      type="button"
+                      aria-label={action.label}
+                      className="inline-flex min-h-11 items-center rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                      disabled={isApplyingMove}
+                      onClick={() => submitMove(action.move)}
+                    >
+                      <UnoColorBadge
+                        color={action.chosenColor!}
+                        label={labels.colors[action.chosenColor!]}
+                      />
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  className="min-h-11 rounded-full border border-white/20 px-4 text-sm font-medium text-white/80 hover:bg-white/8 hover:text-white"
+                  onClick={() => setPendingColorChoice(null)}
+                >
+                  {labels.cancelColorAction}
+                </button>
+              </div>
+            ) : null}
+
+            {humanPlayer?.visibleCards.length ? (
+              <section aria-labelledby="hand-heading">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h3
+                    id="hand-heading"
+                    className="text-sm font-semibold uppercase tracking-[0.18em] text-white/70"
+                  >
+                    {labels.handTitle}
+                  </h3>
+                  <p className="text-sm text-white/70">
+                    {humanPlayer.handCount} {labels.cardsLabel}
+                  </p>
+                </div>
+
                 <PlayerHand
                   aria-label={labels.handTitle}
-                  className="-mx-3 mt-5 overflow-x-auto px-3 pb-3 pt-2"
-                  curve={4}
+                  className={responsiveHandClassName}
+                  curve={2}
+                  hoverLift={10}
                   overlap={14}
                   spreadDegrees={6}
                 >
@@ -331,71 +460,39 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                         key={card.id}
                         aria-disabled={!playable || isApplyingMove}
                         card={card}
-                        className={
-                          pendingColorChoice?.cardId === card.id
-                            ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-zinc-950'
-                            : undefined
-                        }
+                        className={cn(
+                          'max-sm:w-[4.5rem]! max-sm:min-w-0! focus-visible:ring-2 focus-visible:ring-white/90',
+                          !playable && !matchResult && 'brightness-50',
+                          pendingColorChoice?.cardId === card.id &&
+                            'ring-2 ring-white/80 ring-offset-2 ring-offset-zinc-950',
+                        )}
                         interactive={playable && !isApplyingMove}
                         onClick={() => handleCardPlay(card)}
                         onKeyDown={(event) => {
-                          if (
-                            playable &&
-                            (event.key === 'Enter' || event.key === ' ')
-                          ) {
+                          if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault();
                             handleCardPlay(card);
                           }
                         }}
-                        role={playable ? 'button' : 'img'}
-                        tabIndex={playable && !isApplyingMove ? 0 : undefined}
+                        role="button"
+                        tabIndex={0}
                         variant="compact"
                       />
                     );
                   })}
                 </PlayerHand>
-              ) : (
-                <p className="mt-5 text-sm text-white/55">
-                  {labels.waitingForPlayers}
-                </p>
-              )}
+              </section>
+            ) : null}
 
-              {pendingColorChoice ? (
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/12 bg-black/20 p-3">
-                  <span className="mr-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/50">
-                    {labels.activeColorLabel}
-                  </span>
-                  {colorChoiceActions(pendingColorChoice.actions).map(
-                    (action) => (
-                      <button
-                        key={action.id}
-                        type="button"
-                        aria-label={action.label}
-                        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                        disabled={isApplyingMove}
-                        onClick={() => submitMove(action.move)}
-                      >
-                        <UnoColorBadge
-                          color={action.chosenColor!}
-                          label={labels.colors[action.chosenColor!]}
-                        />
-                      </button>
-                    ),
-                  )}
-                  <button
-                    type="button"
-                    className="min-h-8 rounded-full border border-white/14 px-3 text-xs font-medium text-white/65 hover:bg-white/8 hover:text-white"
-                    onClick={() => setPendingColorChoice(null)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : null}
-            </section>
+            <RecentMoves
+              moves={describeRecentMoves(snapshot.history, view.players)}
+              title={labels.recentMovesTitle}
+            />
           </div>
         }
         title={labels.title}
       />
+      <HowToPlay rules={labels.rules} title={labels.rulesTitle} />
     </div>
   );
 }

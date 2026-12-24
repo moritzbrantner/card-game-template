@@ -273,7 +273,16 @@ export function GameSessionFrame({
               </div>
             ) : null}
 
-            {statusItems.length > 0 || result ? (
+            {result ? (
+              <p
+                role="status"
+                className="mt-5 rounded-2xl border border-emerald-300/40 bg-emerald-300/14 px-4 py-5 text-center text-2xl font-semibold text-white"
+              >
+                {result}
+              </p>
+            ) : null}
+
+            {statusItems.length > 0 ? (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-y border-white/10 py-3 text-sm">
                 {statusItems.map((item) => (
                   <div
@@ -293,9 +302,6 @@ export function GameSessionFrame({
                     ) : null}
                   </div>
                 ))}
-                {result ? (
-                  <div className="font-medium text-emerald-100">{result}</div>
-                ) : null}
               </div>
             ) : null}
 
@@ -304,7 +310,8 @@ export function GameSessionFrame({
             </div>
 
             {hasDiscardDropTarget ? (
-              <div className="mx-auto mb-5 max-w-6xl">
+              // Dragging needs a mouse; on touch screens, tapping a card does the same.
+              <div className="mx-auto mb-5 max-w-6xl [@media(hover:none)]:hidden">
                 <CardDropZone
                   activeClassName="border-emerald-300/70 bg-emerald-400/14 shadow-[0_0_0_2px_rgba(110,231,183,0.16)]"
                   aria-label={`${actionsLabel} discard pile drop target`}
@@ -315,7 +322,7 @@ export function GameSessionFrame({
                     Discard pile
                   </p>
                   <p className="mt-1 text-sm text-white/68">
-                    Drag a legal hand card here to discard it.
+                    Drag a card here to discard it.
                   </p>
                 </CardDropZone>
               </div>
@@ -341,7 +348,7 @@ export function GameSessionFrame({
                       onActivate: descriptor.onActivate,
                     };
                   })}
-                  className="border-white/10 bg-black/16 text-white dark:border-white/10 dark:bg-black/16"
+                  className="border-white/10! bg-black/16! text-white"
                   label={actionsLabel}
                 />
               ) : (
