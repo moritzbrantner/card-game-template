@@ -164,7 +164,7 @@ export function NavigationHotkeys({ items, labels }: NavigationHotkeysProps) {
           type="button"
           variant="outline"
           size="sm"
-          className="gap-2"
+          className="gap-2 max-md:hidden!"
           onClick={() => setOpen(true)}
         >
           {labels.button}

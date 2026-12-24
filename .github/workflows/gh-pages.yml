@@ -51,6 +51,7 @@ jobs:
         env:
           NEXT_DEPLOY_TARGET: gh-pages
           GITHUB_PAGES_BASE_PATH: /${{ github.event.repository.name }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
         run: bun run build:gh-pages
 
       - name: Verify GitHub Pages artifact

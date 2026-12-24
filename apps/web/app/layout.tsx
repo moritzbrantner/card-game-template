@@ -7,9 +7,11 @@ import { createNavigationInputRegistry } from '@/src/input-bindings/foundation';
 import { InputBindingsProvider } from '@/src/input-bindings/provider';
 import { appPageDefinitions } from '@/src/navigation/app-routes';
 import { AppSettingsProvider } from '@/src/settings/provider';
+import { isGithubPagesBuild } from '@/src/runtime/build-target';
 import { loadDocumentContext } from '@/src/runtime/document-context';
 import { getPublicSiteConfig } from '@/src/site-config/service';
 
+import { socialCardSize } from './social-card.png/size';
 import './globals.css';
 
 const navigationInputRegistry =
@@ -17,6 +19,11 @@ const navigationInputRegistry =
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteConfig = await getPublicSiteConfig();
+  const shareImage = siteConfig.seo.defaultOgImage || {
+    url: '/social-card.png',
+    ...socialCardSize,
+    alt: siteConfig.siteName,
+  };
 
   return {
     metadataBase: new URL(siteConfig.siteUrl),
@@ -28,9 +35,11 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: siteConfig.seo.defaultTitle,
       description: siteConfig.seo.defaultDescription,
-      images: siteConfig.seo.defaultOgImage
-        ? [siteConfig.seo.defaultOgImage]
-        : undefined,
+      images: [shareImage],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      images: [shareImage],
     },
   };
 }
@@ -59,7 +68,8 @@ export default async function RootLayout({
       <body className="antialiased">
         <DocumentBootstrap />
         <AppHydrationMarker />
-        <AppServiceWorker />
+        {/* The worker only serves the offline blog editor, which the static export leaves out. */}
+        {isGithubPagesBuild ? null : <AppServiceWorker />}
         <AppSettingsProvider initialSettings={documentContext.settings}>
           <InputBindingsProvider registry={navigationInputRegistry}>
             {children}
