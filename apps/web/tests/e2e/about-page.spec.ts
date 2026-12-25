@@ -11,6 +11,6 @@ test('the user can open the about page from the home page', async ({
 
   await expect(page).toHaveURL('/en/about');
   await expect(
-    page.getByRole('heading', { name: 'About This Project' }),
+    page.getByRole('heading', { name: 'About this template' }),
   ).toBeVisible();
 });

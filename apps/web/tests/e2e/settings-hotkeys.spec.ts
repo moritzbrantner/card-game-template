@@ -106,9 +106,7 @@ test.describe('settings and hotkeys', () => {
     await gotoAndWaitForHydration(page, '/en/admin');
     await expect(page).toHaveURL('/en');
     await expect(
-      page.getByRole('heading', {
-        name: 'One template, multiple production-ready starting points.',
-      }),
+      page.getByRole('heading', { exact: true, level: 1, name: 'Games' }),
     ).toBeVisible();
   });
 
