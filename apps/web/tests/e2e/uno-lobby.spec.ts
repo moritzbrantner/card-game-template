@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/test';
 
 import { gotoAndWaitForHydration } from '@/tests/e2e/helpers';
 
+// No page shows the online lobby since /uno became a match against a bot in
+// the browser. Turn this back on together with a page for `UnoPageClient`.
 test.describe('UNO lobby flow', () => {
-  test('creates a guest lobby, starts the match, reloads it, abandons it, and opens the replay page', async ({
+  test.fixme('creates a guest lobby, starts the match, reloads it, abandons it, and opens the replay page', async ({
     page,
   }) => {
     await gotoAndWaitForHydration(page, '/en/uno');

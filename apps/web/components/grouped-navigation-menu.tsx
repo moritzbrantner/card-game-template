@@ -83,14 +83,14 @@ export function GroupedNavigationMenu({
   return (
     <div
       ref={containerRef}
-      className="relative min-w-0 overflow-visible"
+      className="min-w-0 overflow-visible"
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setOpenState(null);
         }
       }}
     >
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 md:justify-center">
+      <div className="flex min-w-0 items-center gap-2 overflow-x-auto xl:justify-center">
         {categories.map((category) => {
           const isOpen = category.key === openCategoryKey;
           const isActive = category.key === activeCategoryKey;
@@ -145,7 +145,7 @@ export function GroupedNavigationMenu({
       {openCategory ? (
         <div
           id={`navigation-submenu-${openCategory.key}`}
-          className="absolute left-1/2 top-[calc(100%+0.75rem)] z-30 w-[calc(100vw-2rem)] max-w-5xl -translate-x-1/2 origin-top rounded-[1.75rem] border border-zinc-200/80 bg-white/95 p-3 shadow-[0_32px_90px_-40px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-200 dark:border-zinc-800 dark:bg-zinc-950/95"
+          className="absolute left-1/2 top-[calc(100%+0.5rem)] z-30 w-[calc(100vw-2rem)] max-w-5xl -translate-x-1/2 origin-top rounded-[1.75rem] border border-zinc-200/80 bg-white/95 p-3 shadow-[0_32px_90px_-40px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-200 dark:border-zinc-800 dark:bg-zinc-950/95"
         >
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {openCategory.links.map((link) => {

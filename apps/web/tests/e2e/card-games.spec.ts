@@ -17,7 +17,7 @@ test.describe('card game page fixtures', () => {
     const playerName = `E2E Poker ${Date.now()}`;
     await pokerPage.createMatch({ playerName, preset: 'heads-up' });
     await expect(
-      pokerPage.page.getByText(playerName, { exact: true }),
+      pokerPage.page.getByText(playerName, { exact: true }).first(),
     ).toBeVisible();
 
     await pokerPage.submitFirstLegalAction();

@@ -38,7 +38,7 @@ class PokerMatchesPage {
   constructor(readonly page: Page) {}
 
   get legalActions(): Locator {
-    return this.page.getByRole('group', { name: 'Legal actions' });
+    return this.page.getByRole('toolbar', { name: 'Legal actions' });
   }
 
   async goto() {
@@ -106,8 +106,8 @@ class PokerMatchesPage {
 class Phase10Page {
   constructor(readonly page: Page) {}
 
-  get legalActions(): Locator {
-    return this.page.getByRole('group', { name: 'Legal actions' });
+  get drawPile(): Locator {
+    return this.page.getByRole('button', { name: 'Draw pile' });
   }
 
   async goto() {
@@ -135,7 +135,7 @@ class Phase10Page {
   }
 
   async verifyLegalActionsAreAvailable() {
-    await expect(this.legalActions.getByRole('button').first()).toBeVisible();
+    await expect(this.drawPile).toBeEnabled();
   }
 }
 
@@ -146,8 +146,12 @@ export class UnoMatchesPage {
     return this.page.locator('section[aria-labelledby="hand-heading"]');
   }
 
-  get legalActions(): Locator {
-    return this.page.getByRole('group', { name: 'Your move' });
+  /** A card that fits, or the draw pile, which only opens when none does. */
+  get firstMove(): Locator {
+    return this.hand
+      .getByRole('button', { disabled: false })
+      .or(this.page.getByRole('button', { name: 'Draw pile', disabled: false }))
+      .first();
   }
 
   async goto() {
@@ -159,12 +163,12 @@ export class UnoMatchesPage {
 
   async verifyLocalBotMatch() {
     await expect(
-      this.page.getByText('Player One', { exact: true }),
+      this.page.getByText('Player One', { exact: true }).first(),
     ).toBeVisible();
     await expect(
-      this.page.getByText('House Bot', { exact: true }),
+      this.page.getByText('House Bot', { exact: true }).first(),
     ).toBeVisible();
-    await expect(this.legalActions.getByRole('button').first()).toBeVisible();
+    await expect(this.firstMove).toBeVisible();
   }
 
   async readHandLabels() {
@@ -243,11 +247,10 @@ export class UnoMatchesPage {
     this.page.on('request', recordGameApiRequest);
 
     try {
-      const actionButton = this.legalActions.getByRole('button').first();
-      await expect(actionButton).toBeVisible();
-      await expect(actionButton).toBeEnabled();
-      await actionButton.click();
-      await expect(this.legalActions.getByRole('button').first()).toBeVisible();
+      const handBefore = await this.readHandLabels();
+      await this.firstMove.click();
+      await expect.poll(() => this.readHandLabels()).not.toEqual(handBefore);
+      await expect(this.firstMove).toBeVisible();
     } finally {
       this.page.off('request', recordGameApiRequest);
     }

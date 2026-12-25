@@ -5,13 +5,18 @@ import { buttonVariants } from '@/components/ui/button';
 
 type AuthNavigationProps = {
   locale: AppLocale;
+  canRegister: boolean;
   labels: {
     login: string;
     register: string;
   };
 };
 
-export function AuthNavigation({ locale, labels }: AuthNavigationProps) {
+export function AuthNavigation({
+  locale,
+  canRegister,
+  labels,
+}: AuthNavigationProps) {
   return (
     <>
       <LocalizedLink
@@ -21,13 +26,19 @@ export function AuthNavigation({ locale, labels }: AuthNavigationProps) {
       >
         {labels.login}
       </LocalizedLink>
-      <LocalizedLink
-        href="/register"
-        locale={locale}
-        className={buttonVariants({ size: 'sm' })}
-      >
-        {labels.register}
-      </LocalizedLink>
+      {canRegister ? (
+        <LocalizedLink
+          href="/register"
+          locale={locale}
+          // On phones, the login page has the link to register.
+          className={buttonVariants({
+            size: 'sm',
+            className: 'max-sm:hidden!',
+          })}
+        >
+          {labels.register}
+        </LocalizedLink>
+      ) : null}
     </>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { useRouter } from '@/i18n/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -174,74 +175,78 @@ export function NavigationHotkeys({ items, labels }: NavigationHotkeysProps) {
         </Button>
       ) : null}
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/45 px-4 py-12 backdrop-blur-sm"
-          role="presentation"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={labels.title}
-            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <p className="text-sm font-semibold">{labels.title}</p>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
-                {labels.description}
-              </p>
-            </div>
+      {/* The header blurs what is behind it, which would keep a fixed child inside it. */}
+      {open
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-50 flex items-start justify-center bg-zinc-950/45 px-4 py-12 backdrop-blur-sm"
+              role="presentation"
+              onClick={() => setOpen(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={labels.title}
+                className="w-full max-w-2xl overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                  <p className="text-sm font-semibold">{labels.title}</p>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
+                    {labels.description}
+                  </p>
+                </div>
 
-            <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <Input
-                ref={inputRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={labels.searchPlaceholder}
-                aria-label={labels.searchPlaceholder}
-              />
-            </div>
+                <div className="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+                  <Input
+                    ref={inputRef}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={labels.searchPlaceholder}
+                    aria-label={labels.searchPlaceholder}
+                  />
+                </div>
 
-            <div className="max-h-[24rem] overflow-y-auto px-3 py-3">
-              {filteredGroups.length === 0 ? (
-                <p className="rounded-2xl px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                  {labels.empty}
-                </p>
-              ) : (
-                filteredGroups.map(([groupLabel, groupPages]) => (
-                  <section key={groupLabel} className="mb-4 last:mb-0">
-                    <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-                      {groupLabel}
+                <div className="max-h-[24rem] overflow-y-auto px-3 py-3">
+                  {filteredGroups.length === 0 ? (
+                    <p className="rounded-2xl px-3 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                      {labels.empty}
                     </p>
-                    <div className="space-y-1">
-                      {groupPages.map((page) => (
-                        <button
-                          key={page.key}
-                          type="button"
-                          className="flex w-full items-center justify-between rounded-2xl px-3 py-3 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                          onClick={() => {
-                            router.push(page.href);
-                            setOpen(false);
-                          }}
-                        >
-                          <span className="font-medium">{page.label}</span>
-                          <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                            {hotkeyLabelsByAction.get(
-                              navigationActionId(page.key),
-                            ) ?? page.hotkeyLabel}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
+                  ) : (
+                    filteredGroups.map(([groupLabel, groupPages]) => (
+                      <section key={groupLabel} className="mb-4 last:mb-0">
+                        <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+                          {groupLabel}
+                        </p>
+                        <div className="space-y-1">
+                          {groupPages.map((page) => (
+                            <button
+                              key={page.key}
+                              type="button"
+                              className="flex w-full items-center justify-between rounded-2xl px-3 py-3 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                              onClick={() => {
+                                router.push(page.href);
+                                setOpen(false);
+                              }}
+                            >
+                              <span className="font-medium">{page.label}</span>
+                              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                                {hotkeyLabelsByAction.get(
+                                  navigationActionId(page.key),
+                                ) ?? page.hotkeyLabel}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

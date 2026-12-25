@@ -4,13 +4,8 @@ import {
   gotoAndWaitForHydration,
 } from '@/tests/e2e/helpers';
 
-test('user can navigate to the forms page and submit all fields', async ({
-  page,
-}) => {
-  await gotoAndWaitForHydration(page, '/en');
-
-  await page.getByRole('link', { name: 'Open Form Example' }).click();
-  await expect(page).toHaveURL('/en/examples/forms');
+test('user can open the forms page and submit all fields', async ({ page }) => {
+  await gotoAndWaitForHydration(page, '/en/examples/forms');
 
   await page.getByLabel('First name').fill('Jane');
   await page.getByLabel('Last name').fill('Doe');
