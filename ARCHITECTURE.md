@@ -31,11 +31,11 @@ Browser client for account-based play, onboarding, lobbies, match history, and g
 
 ### `apps/mobile`
 
-Mobile client for local play, adapted for touch interactions. The typed client for online matches in `lib/online-game-client.ts` is not connected to a screen or a server address yet.
+Mobile client for local play, adapted for touch interactions.
 
 ### `apps/desktop`
 
-Desktop client for local play. `src/renderer.ts` routes between the screens, `src/games` holds the game tables, `src/screens` everything else. The typed client for online matches in `src/platform/online` is not connected to a screen or a server address yet.
+Desktop client for local play. `src/renderer.ts` routes between the screens, `src/games` holds the game tables, `src/screens` everything else.
 
 #### `apps/web/packages/*`
 
