@@ -1,6 +1,13 @@
 import * as z from 'zod';
 
 const LOCAL_AUTH_SECRET = 'local-build-secret-local-build-secret';
+/** The secrets of `.env.example`, `docker-compose.yml` and the build script. Everyone can read them. */
+const PUBLIC_SECRETS: ReadonlySet<string> = new Set([
+  LOCAL_AUTH_SECRET,
+  'replace-with-a-long-random-secret',
+  'replace-with-an-internal-cron-secret',
+  'rustfsadmin',
+]);
 const DEFAULT_SITE_URL = 'http://localhost:3000';
 const DEFAULT_MAILPIT_BASE_URL = 'http://127.0.0.1:8025';
 
@@ -109,6 +116,38 @@ function deriveSiteUrl(raw: z.infer<typeof rawEnvSchema>) {
     trimOptional(raw.NEXTAUTH_URL) ??
     DEFAULT_SITE_URL
   );
+}
+
+function isLoopbackUrl(value?: string) {
+  const host = value ? new URL(value).hostname : '';
+  return host === 'localhost' || host === '[::1]' || /^127\./.test(host);
+}
+
+/**
+ * For the start of the production server. `getEnv` does not check this, because
+ * `next build` reads the configuration too and needs no real secrets.
+ */
+export function assertNoPublicSecrets() {
+  const raw = rawEnvSchema.parse(process.env);
+  const secrets = {
+    AUTH_SECRET: raw.AUTH_SECRET,
+    INTERNAL_CRON_SECRET: raw.INTERNAL_CRON_SECRET,
+    // The bundled object storage on this machine keeps its documented login.
+    ...(isLoopbackUrl(trimOptional(raw.PROFILE_IMAGE_STORAGE_ENDPOINT))
+      ? {}
+      : {
+          PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY:
+            raw.PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY,
+        }),
+  };
+
+  for (const [key, value] of Object.entries(secrets)) {
+    if (PUBLIC_SECRETS.has(value?.trim() ?? '')) {
+      throw new Error(
+        `Invalid environment configuration: ${key} still has the public example value. Generate your own secret for production.`,
+      );
+    }
+  }
 }
 
 export function resetEnvForTests() {

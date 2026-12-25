@@ -5,7 +5,7 @@ import type { Duplex } from 'node:stream';
 import next from 'next';
 
 import { readServerOptions } from '@/scripts/server-address';
-import { getEnv } from '@/src/config/env';
+import { assertNoPublicSecrets, getEnv } from '@/src/config/env';
 import { getDb } from '@/src/db/client';
 import type {
   MatchOwnerIdentity,
@@ -48,6 +48,11 @@ const { dev, host, port } = readServerOptions(
   process.argv.slice(2),
   process.env,
 );
+if (!dev) {
+  // Next sets this later; the configuration below already depends on it.
+  Object.assign(process.env, { NODE_ENV: 'production' });
+  assertNoPublicSecrets();
+}
 // Fails at start instead of at the first request when a variable is missing.
 getEnv();
 const wsServer = new WebSocket.Server({ noServer: true });
