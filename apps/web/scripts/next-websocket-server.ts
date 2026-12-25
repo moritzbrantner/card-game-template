@@ -143,6 +143,10 @@ const app = next({
   dev,
   hostname: host,
   port,
+  // At the first page request Next.js adds its own 'upgrade' listener to this server, by default
+  // the one that received the request. There it would answer the match sockets too and close them.
+  // This one never listens, so the 'upgrade' listener in main() stays the only one.
+  httpServer: createServer(),
 });
 
 async function main() {
