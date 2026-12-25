@@ -58,4 +58,34 @@ test.describe('admin content', () => {
     await announcementCard.getByRole('button', { name: 'Archive now' }).click();
     await expect(announcementCard).toContainText('archived');
   });
+
+  test('visitors see an announcement while it is published', async ({
+    page,
+  }) => {
+    const title = `Tournament ${createToken()}`;
+
+    await loginWithCredentials(page, adminUser.email, adminUser.password);
+    await gotoAndWaitForHydration(page, '/en/admin/content');
+    await page.getByLabel('Title').fill(title);
+    await page.getByLabel('Body').fill('Starts tonight.');
+    await page.getByLabel('Destination link').fill('/uno');
+    await page.getByLabel('Status').selectOption('published');
+    await page.getByRole('button', { name: 'Create announcement' }).click();
+    await expect(page).toHaveURL(/announcementId=/);
+
+    await gotoAndWaitForHydration(page, '/en');
+    await page.getByRole('link', { name: title }).click();
+    await expect(page).toHaveURL(/\/en\/uno$/);
+
+    await gotoAndWaitForHydration(page, '/en/admin/content');
+    await page
+      .locator('div.rounded-2xl')
+      .filter({
+        has: page.getByRole('button', { name: 'Archive now' }),
+        hasText: title,
+      })
+      .getByRole('button', { name: 'Archive now' })
+      .click();
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+  });
 });
