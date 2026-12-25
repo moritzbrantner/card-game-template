@@ -34,11 +34,11 @@
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
-    "globals": "17.15.0",
-    "oxfmt": "0.83.0",
+    "globals": "17.15.1",
+    "oxfmt": "0.84.0",
     "turbo": "2.11.17",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0"
+    "typescript-eslint": "8.77.0"
   },
   "engines": {
     "node": ">=18"
