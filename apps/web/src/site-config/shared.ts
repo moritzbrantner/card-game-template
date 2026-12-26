@@ -145,8 +145,12 @@ const databaseReadFallbackErrorCodes = new Set([
   '42P01',
 ]);
 
-function normalizeBoolean(value: number) {
-  return value === 1;
+/** What an operator stored, or the default while nothing is stored. */
+function resolveFeatureFlag(
+  key: FeatureFlagKey,
+  row: { enabled: number } | undefined,
+) {
+  return row ? row.enabled === 1 : featureFlagDefaults[key];
 }
 
 function isInvalidDate(value: Date | null | undefined) {
@@ -295,14 +299,15 @@ export async function listFeatureFlags() {
     }
   }
 
-  return featureFlagKeys.map((key) => ({
-    key,
-    enabled:
-      rows.find((row) => row.key === key)?.enabled === 1
-        ? true
-        : featureFlagDefaults[key],
-    description: rows.find((row) => row.key === key)?.description ?? null,
-  }));
+  return featureFlagKeys.map((key) => {
+    const row = rows.find((candidate) => candidate.key === key);
+
+    return {
+      key,
+      enabled: resolveFeatureFlag(key, row),
+      description: row?.description ?? null,
+    };
+  });
 }
 
 export async function upsertFeatureFlag(
@@ -362,9 +367,9 @@ async function loadPublicSiteConfig(): Promise<PublicSiteConfig> {
       const flags = Object.fromEntries(
         featureFlagKeys.map((key) => [
           key,
-          normalizeBoolean(
-            flagRows.find((row) => row.key === key)?.enabled ??
-              (featureFlagDefaults[key] ? 1 : 0),
+          resolveFeatureFlag(
+            key,
+            flagRows.find((row) => row.key === key),
           ),
         ]),
       ) as Record<FeatureFlagKey, boolean>;

@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getEnv, resetEnvForTests } from '@/src/config/env';
+import {
+  assertNoPublicSecrets,
+  getEnv,
+  resetEnvForTests,
+} from '@/src/config/env';
 
 const originalEnv = { ...process.env };
 
@@ -45,5 +52,43 @@ describe('env parsing', () => {
     });
 
     expect(getEnv().auth.secret).toBe('local-build-secret-local-build-secret');
+  });
+
+  describe('public example secrets', () => {
+    const own = {
+      AUTH_SECRET: 'own-auth-secret',
+      INTERNAL_CRON_SECRET: 'own-cron-secret',
+      PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY: 'own-storage-secret',
+      PROFILE_IMAGE_STORAGE_ENDPOINT: 'https://storage.example.com',
+    };
+    const example = parseEnv(readFileSync('.env.example', 'utf8'));
+
+    it.each([
+      ['AUTH_SECRET', example.AUTH_SECRET],
+      ['AUTH_SECRET', 'local-build-secret-local-build-secret'],
+      ['INTERNAL_CRON_SECRET', example.INTERNAL_CRON_SECRET],
+      [
+        'PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY',
+        example.PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY,
+      ],
+    ])('refuses the public value of %s: %s', (key, value) => {
+      Object.assign(process.env, own, { [key]: value });
+
+      expect(() => assertNoPublicSecrets()).toThrowError(
+        new RegExp(`${key} still has the public example value`),
+      );
+    });
+
+    it('accepts own secrets, and the bundled storage on the same machine', () => {
+      Object.assign(process.env, own);
+      expect(() => assertNoPublicSecrets()).not.toThrow();
+
+      Object.assign(process.env, {
+        PROFILE_IMAGE_STORAGE_ENDPOINT: example.PROFILE_IMAGE_STORAGE_ENDPOINT,
+        PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY:
+          example.PROFILE_IMAGE_STORAGE_SECRET_ACCESS_KEY,
+      });
+      expect(() => assertNoPublicSecrets()).not.toThrow();
+    });
   });
 });
