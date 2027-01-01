@@ -11,7 +11,18 @@ import { createGameEngine } from '@repo/game-engine';
 import type { SessionParticipant } from './participants.ts';
 import { sortPlayersBySeat } from './participants.ts';
 
-export type LocalGameSessionSnapshot<TState, TMove extends GameMove, TView> = {
+export type LocalGameSessionSnapshot<
+  TState,
+  TMove extends GameMove,
+  TView,
+  TEvent = unknown,
+> = {
+  /**
+   * What each accepted move did, oldest first: `eventLog[index]` led from
+   * `history[index]` to `history[index + 1]`. Empty lists for adapters
+   * without events.
+   */
+  eventLog: readonly (readonly TEvent[])[];
   history: readonly MatchState<TState>[];
   legalMoves: readonly TMove[];
   match: MatchState<TState>;
@@ -70,14 +81,19 @@ export type CreateLocalGameSessionInput<
   setup: TSetup;
 };
 
-export type LocalGameSession<TState, TMove extends GameMove, TView> = {
+export type LocalGameSession<
+  TState,
+  TMove extends GameMove,
+  TView,
+  TEvent = unknown,
+> = {
   confirmHotseat(): void;
-  getSnapshot(): LocalGameSessionSnapshot<TState, TMove, TView>;
+  getSnapshot(): LocalGameSessionSnapshot<TState, TMove, TView, TEvent>;
   restart(): void;
   submitMove(move: TMove): void;
   subscribe(
     listener: (
-      snapshot: LocalGameSessionSnapshot<TState, TMove, TView>,
+      snapshot: LocalGameSessionSnapshot<TState, TMove, TView, TEvent>,
     ) => void,
   ): () => void;
 };
@@ -90,10 +106,10 @@ export function createLocalGameSession<
   TEvent = never,
 >(
   input: CreateLocalGameSessionInput<TSetup, TState, TMove, TView, TEvent>,
-): LocalGameSession<TState, TMove, TView> {
+): LocalGameSession<TState, TMove, TView, TEvent> {
   const engine = createGameEngine(input.adapter);
   const listeners = new Set<
-    (snapshot: LocalGameSessionSnapshot<TState, TMove, TView>) => void
+    (snapshot: LocalGameSessionSnapshot<TState, TMove, TView, TEvent>) => void
   >();
   const orderedParticipants = sortPlayersBySeat(input.participants);
   const humanParticipants = orderedParticipants.filter(
@@ -107,6 +123,7 @@ export function createLocalGameSession<
     executionMode: input.executionMode,
   });
   let history: MatchState<TState>[] = [structuredClone(currentState)];
+  let eventLog: (readonly TEvent[])[] = [];
   let matchResult = engine.finalize(currentState);
   let viewerPlayerId: PlayerId | null = null;
   let pendingHotseatPlayerId: PlayerId | null = null;
@@ -119,12 +136,18 @@ export function createLocalGameSession<
     );
   }
 
-  function getSnapshot(): LocalGameSessionSnapshot<TState, TMove, TView> {
+  function getSnapshot(): LocalGameSessionSnapshot<
+    TState,
+    TMove,
+    TView,
+    TEvent
+  > {
     const inspection = engine.inspect(currentState);
     const legalMoves = inspection.legalMoves;
     const selectedActorPlayerId = inspection.actorPlayerId;
 
     return {
+      eventLog,
       history,
       legalMoves,
       match: currentState,
@@ -199,6 +222,7 @@ export function createLocalGameSession<
   function pushTransition(transition: ReturnType<typeof engine.submitMove>) {
     currentState = transition.nextState;
     history = [...history, structuredClone(transition.nextState)];
+    eventLog = [...eventLog, structuredClone(transition.events)];
     matchResult = transition.result;
     alignViewer();
   }
@@ -247,6 +271,7 @@ export function createLocalGameSession<
       executionMode: input.executionMode,
     });
     history = [structuredClone(currentState)];
+    eventLog = [];
     matchResult = engine.finalize(currentState);
     viewerPlayerId = null;
     pendingHotseatPlayerId = null;

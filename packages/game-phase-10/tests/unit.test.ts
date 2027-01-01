@@ -19,6 +19,12 @@ import {
 import type { MatchState, PlayerProfile } from '@repo/game-contracts';
 
 const adapter = createPhase10Adapter();
+
+/** The state after a move; its events have tests of their own. */
+function applyMove(state: MatchState<Phase10State>, move: Phase10Move) {
+  return adapter.applyMove(state, move).state;
+}
+
 const players: readonly PlayerProfile[] = [
   { playerId: 'p1', displayName: 'Alice', seat: 1 },
   { playerId: 'p2', displayName: 'Bob', seat: 2 },
@@ -265,7 +271,7 @@ test('drawing from discard picks up the top card and enables the completed phase
     },
   });
 
-  const nextState = adapter.applyMove(drawState, {
+  const nextState = applyMove(drawState, {
     playerId: 'p1',
     kind: 'draw-card',
     createdAt: '2026-04-26T12:00:00.000Z',
@@ -303,7 +309,7 @@ test('laying phase 1 removes two sets from hand and records them on the table', 
 
   assert.ok(layMove);
 
-  const nextState = adapter.applyMove(state, layMove);
+  const nextState = applyMove(state, layMove);
   const laidGroups = nextState.state.phases.p1?.laidGroups ?? [];
 
   assert.equal(laidGroups.length, 2);
@@ -497,7 +503,7 @@ test('hitting adds a matching card onto an existing laid set', () => {
 
   assert.ok(hitMove);
 
-  const nextState = adapter.applyMove(state, hitMove);
+  const nextState = applyMove(state, hitMove);
   const firstGroup = nextState.state.phases.p1?.laidGroups?.[0];
 
   assert.equal(firstGroup?.cards.length, 4);
@@ -579,8 +585,8 @@ test('hitting can extend laid one-color groups and streets', () => {
 
   assert.equal(hitMoves.length, 2);
 
-  const colorHitState = adapter.applyMove(state, hitMoves[0]!);
-  const runHitState = adapter.applyMove(state, hitMoves[1]!);
+  const colorHitState = applyMove(state, hitMoves[0]!);
+  const runHitState = applyMove(state, hitMoves[1]!);
 
   assert.equal(colorHitState.state.phases.p1?.laidGroups?.[0]?.cards.length, 5);
   assert.equal(runHitState.state.phases.p1?.laidGroups?.[1]?.cards.length, 5);
@@ -602,7 +608,7 @@ test('drawing from an empty pile recycles older discards with the match seed', (
     seed: 'phase-recycle-seed',
   });
 
-  const firstDraw = adapter.applyMove(recycleState, {
+  const firstDraw = applyMove(recycleState, {
     playerId: 'p1',
     kind: 'draw-card',
     createdAt: '2026-04-26T12:00:00.000Z',
@@ -610,7 +616,7 @@ test('drawing from an empty pile recycles older discards with the match seed', (
       source: 'draw',
     },
   });
-  const secondDraw = adapter.applyMove(recycleState, {
+  const secondDraw = applyMove(recycleState, {
     playerId: 'p1',
     kind: 'draw-card',
     createdAt: '2026-04-26T12:00:00.000Z',
@@ -630,7 +636,7 @@ test('drawing from an empty pile recycles older discards with the match seed', (
 });
 
 test('discarding skip skips the targeted player on the next turn', () => {
-  const afterLay = adapter.applyMove(
+  const afterLay = applyMove(
     createState({
       drawnCardThisTurn: true,
       hands: {
@@ -661,7 +667,7 @@ test('discarding skip skips the targeted player on the next turn', () => {
     },
   );
 
-  const afterDiscard = adapter.applyMove(afterLay, {
+  const afterDiscard = applyMove(afterLay, {
     playerId: 'p1',
     kind: 'discard-card',
     createdAt: '2026-04-26T12:00:01.000Z',
@@ -694,7 +700,7 @@ test('with skipping disabled a skip card is a plain discard', () => {
 
   assert.equal(skipMoves.length, 1);
 
-  const afterDiscard = adapter.applyMove(state, skipMoves[0]!);
+  const afterDiscard = applyMove(state, skipMoves[0]!);
 
   assert.equal(afterDiscard.activePlayerId, 'p2');
   assert.deepEqual(afterDiscard.state.skippedPlayerIds, []);
@@ -704,7 +710,7 @@ test('with skipping disabled a skip card is a plain discard', () => {
 test('with skipping disabled a skip card cannot target a player', () => {
   assert.throws(
     () =>
-      adapter.applyMove(
+      applyMove(
         createState({
           drawnCardThisTurn: true,
           rules: { ...defaultPhase10Rules, allowSkipping: false },
@@ -746,7 +752,7 @@ test('bot games finish with skipping disabled', () => {
       });
 
       assert.ok(move, `no move for ${playerId}`);
-      state = adapter.applyMove(state, move);
+      state = applyMove(state, move);
     }
 
     assert.ok(state.state.winnerPlayerId, `${seed} did not finish`);
@@ -755,7 +761,7 @@ test('bot games finish with skipping disabled', () => {
 
 test('finishing after laying phase declares the winner', () => {
   const engine = createGameEngine(adapter);
-  const afterLay = adapter.applyMove(
+  const afterLay = applyMove(
     createState({
       drawnCardThisTurn: true,
       hands: {
@@ -867,7 +873,7 @@ test('finishing a non-final configured phase advances the round and next target'
     },
   });
 
-  const nextState = adapter.applyMove(state, {
+  const nextState = applyMove(state, {
     playerId: 'p1',
     kind: 'discard-card',
     createdAt: '2026-04-26T12:00:01.000Z',

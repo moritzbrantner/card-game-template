@@ -1,11 +1,16 @@
 import type { MatchResult, MatchState, PlayerId } from '@repo/game-contracts';
-import { areMovesEquivalent, type GameAdapter } from '@repo/game-engine';
+import {
+  areMovesEquivalent,
+  type GameAdapter,
+  type TransitionResult,
+} from '@repo/game-engine';
 
 import {
   PHASE_10_GAME_VERSION,
   PHASE_10_RULESET_VERSION,
   phase10Definition,
 } from './catalog.ts';
+import { describePhase10Transition } from './events.ts';
 import { findPhaseGroups } from './groups.ts';
 import {
   activePhase,
@@ -30,6 +35,7 @@ import {
   defaultPhase10Rules,
 } from './phase-definitions.ts';
 import type {
+  Phase10Event,
   Phase10Move,
   Phase10PlayerPhaseState,
   Phase10Setup,
@@ -39,8 +45,34 @@ import type {
 export function createPhase10Adapter(): GameAdapter<
   Phase10Setup,
   Phase10State,
-  Phase10Move
+  Phase10Move,
+  Phase10Event
 > {
+  function applyMove(
+    state: MatchState<Phase10State>,
+    move: Phase10Move,
+  ): MatchState<Phase10State> {
+    if (move.kind === 'draw-card') {
+      return applyDrawMove(state, move);
+    }
+
+    if (!state.state.drawnCardThisTurn) {
+      throw new Error(
+        'Players must draw before laying, hitting, or discarding.',
+      );
+    }
+
+    if (move.kind === 'lay-phase') {
+      return applyLayMove(state, move);
+    }
+
+    if (move.kind === 'hit-phase') {
+      return applyHitMove(state, move);
+    }
+
+    return applyDiscardMove(state, move);
+  }
+
   return {
     definition: phase10Definition,
     metadata: {
@@ -160,26 +192,13 @@ export function createPhase10Adapter(): GameAdapter<
         areMovesEquivalent(candidate, move),
       );
     },
-    applyMove(state, move): MatchState<Phase10State> {
-      if (move.kind === 'draw-card') {
-        return applyDrawMove(state, move);
-      }
+    applyMove(state, move): TransitionResult<Phase10State, Phase10Event> {
+      const next = applyMove(state, move);
 
-      if (!state.state.drawnCardThisTurn) {
-        throw new Error(
-          'Players must draw before laying, hitting, or discarding.',
-        );
-      }
-
-      if (move.kind === 'lay-phase') {
-        return applyLayMove(state, move);
-      }
-
-      if (move.kind === 'hit-phase') {
-        return applyHitMove(state, move);
-      }
-
-      return applyDiscardMove(state, move);
+      return {
+        events: describePhase10Transition(state, move, next),
+        state: next,
+      };
     },
     isMatchComplete(state) {
       return Boolean(state.state.winnerPlayerId);

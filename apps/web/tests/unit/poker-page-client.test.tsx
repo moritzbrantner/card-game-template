@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PokerPageClient } from '@/apps/showcase/components/poker-page-client';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
 
 const labels = {
   activeMatchDescription: 'Server authoritative poker match.',
@@ -21,6 +22,7 @@ const labels = {
   holeCardsHidden: 'Hole cards stay hidden until showdown.',
   lastWinnerLabel: 'Last winner',
   legalActionsTitle: 'Legal actions',
+  tableLabels: createGameTableLabels('en'),
   nameLabel: 'Player name',
   noActiveMatch: 'Create or resume a poker table.',
   phaseLabel: 'Phase',

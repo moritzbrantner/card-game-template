@@ -17,36 +17,43 @@ import {
   type UnoCard,
   type UnoColor,
   type UnoDirectPlayActionView,
+  type UnoEvent,
   type UnoMove,
   type UnoPlayerView,
   type UnoState,
   type UnoVisibleCardView,
 } from '@repo/game-uno';
 
+import { unoCardName } from '@/components/uno-card-text';
 import {
   HiddenUnoCardStack,
   UnoCardVisual,
   UnoColorBadge,
 } from '@/components/uno-card-visuals';
-import { GameSessionFrame } from './game-session';
+import { GameSessionFrame, type GameTableLabels } from './game-session';
 import {
-  describeRecentMoves,
   fillLabel,
   HowToPlay,
   RecentMoves,
+  recentMoveLines,
   responsiveHandClassName,
   TurnHint,
 } from './game-session/table-guidance';
+import {
+  describeUnoAction,
+  describeUnoEvent,
+  type UnoGameText,
+} from './uno-game-text';
 
 type UnoLocalPageLabels = {
   activeColorLabel: string;
   botLabel: string;
   cancelColorAction: string;
   cardsLabel: string;
-  colors: Record<UnoColor, string>;
   description: string;
   discardPileLabel: string;
   drawPileLabel: string;
+  gameText: UnoGameText;
   handTitle: string;
   hintChooseColor: string;
   hintDraw: string;
@@ -67,8 +74,8 @@ type UnoLocalPageLabels = {
   resultWon: string;
   rules: string;
   rulesTitle: string;
-  symbols: Record<'draw-two' | 'reverse' | 'skip', string>;
   tableLabel: string;
+  tableLabels: GameTableLabels;
   title: string;
   turnLabel: string;
   waitingForPlayers: string;
@@ -82,9 +89,9 @@ type PendingColorChoice = {
 const PRESET_ID = 'bot-duel' as const;
 const FIRST_DEAL_SEED = 'web-preview:uno:bot-duel';
 
-function createPreviewSession(
-  seed: string,
-): LocalGameSession<UnoState, UnoMove, UnoPlayerView> {
+type UnoSession = LocalGameSession<UnoState, UnoMove, UnoPlayerView, UnoEvent>;
+
+function createPreviewSession(seed: string): UnoSession {
   const preset = getUnoExamplePreset(PRESET_ID);
 
   return createLocalGameSession({
@@ -115,10 +122,7 @@ function colorChoiceActions(actions: readonly UnoDirectPlayActionView[]) {
 }
 
 /** The number or action a card can be matched by, besides its color. */
-function matchingSymbol(
-  card: UnoCard | null,
-  symbols: UnoLocalPageLabels['symbols'],
-) {
+function matchingSymbol(card: UnoCard | null, symbols: UnoGameText['symbols']) {
   if (!card || card.kind === 'wild' || card.kind === 'wild-draw-four') {
     return null;
   }
@@ -127,11 +131,7 @@ function matchingSymbol(
 }
 
 export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
-  const sessionRef = useRef<LocalGameSession<
-    UnoState,
-    UnoMove,
-    UnoPlayerView
-  > | null>(null);
+  const sessionRef = useRef<UnoSession | null>(null);
   const applyingMoveRef = useRef(false);
   const [seed, setSeed] = useState(FIRST_DEAL_SEED);
   const [isApplyingMove, setIsApplyingMove] = useState(false);
@@ -167,11 +167,22 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
   const activePlayer = view.players.find(
     (player) => player.playerId === view.activePlayerId,
   );
-  const activeColor = labels.colors[view.activeColor];
-  const symbol = matchingSymbol(view.discardTop, labels.symbols);
+  const text = labels.gameText;
+  const activeColor = text.colors[view.activeColor];
+  const symbol = matchingSymbol(view.discardTop, text.symbols);
   const hasDrawnCard = view.legalActions.some(
     (action) => action.move.kind === 'pass',
   );
+  const colorChoiceCard = humanPlayer?.visibleCards.find(
+    (card) => card.id === pendingColorChoice?.cardId,
+  );
+
+  function playerName(playerId: string) {
+    return (
+      view.players.find((player) => player.playerId === playerId)
+        ?.displayName ?? playerId
+    );
+  }
 
   function submitMove(move: UnoMove) {
     const session = sessionRef.current;
@@ -199,7 +210,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
     }
 
     const values = {
-      card: card.label,
+      card: unoCardName(card, text),
       color: activeColor,
       symbol: symbol ?? '',
     };
@@ -285,9 +296,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
       ? labels.resultWon
       : fillLabel(labels.resultLost, {
           count: String(humanPlayer?.handCount ?? 0),
-          winner:
-            view.players.find((player) => player.playerId === winnerId)
-              ?.displayName ?? winnerId,
+          winner: playerName(winnerId),
         });
   }
 
@@ -313,7 +322,10 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
             .filter((action) => action.move.kind !== 'play-card')
             .map((action) => ({
               id: action.id,
-              label: action.label,
+              label: describeUnoAction(action.move, {
+                pendingDrawAmount: view.pendingDrawAmount,
+                text,
+              }),
               disabled: isApplyingMove,
               onSelect: () => submitMove(action.move),
             })),
@@ -323,6 +335,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
         actionsLabel={labels.legalActionsTitle}
         emptyActionsLabel={labels.waitingForPlayers}
         eyebrow={labels.localMatchLabel}
+        labels={labels.tableLabels}
         participants={view.players.map((player) => ({
           detail: `${player.controller === 'human' ? labels.humanLabel : labels.botLabel} · ${player.handCount} ${labels.cardsLabel}`,
           displayName: player.displayName,
@@ -364,7 +377,9 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                 className="p-0 text-left disabled:opacity-80!"
               >
                 <HiddenUnoCardStack
+                  backText={labels.cardsLabel}
                   cardCount={view.drawPileCount}
+                  countLabel={`${view.drawPileCount} ${labels.cardsLabel}`}
                   label={labels.drawPileLabel}
                   compact
                   cardClassName="max-sm:w-20! max-sm:min-w-0!"
@@ -378,6 +393,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                     card={view.discardTop}
                     className="max-sm:w-20! max-sm:min-w-0!"
                     interactive={false}
+                    text={text}
                     variant="compact"
                   />
                 ) : (
@@ -389,7 +405,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                   {labels.discardPileLabel}
                 </p>
                 <p className="mt-1 text-sm font-medium text-white">
-                  {view.discardTop?.label}
+                  {view.discardTop ? unoCardName(view.discardTop, text) : null}
                 </p>
               </div>
             </div>
@@ -408,14 +424,19 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                     <button
                       key={action.id}
                       type="button"
-                      aria-label={action.label}
+                      aria-label={fillLabel(text.actions.playAs, {
+                        card: colorChoiceCard
+                          ? unoCardName(colorChoiceCard, text)
+                          : '',
+                        color: text.colors[action.chosenColor!],
+                      })}
                       className="inline-flex min-h-11 items-center rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                       disabled={isApplyingMove}
                       onClick={() => submitMove(action.move)}
                     >
                       <UnoColorBadge
                         color={action.chosenColor!}
-                        label={labels.colors[action.chosenColor!]}
+                        label={text.colors[action.chosenColor!]}
                       />
                     </button>
                   ),
@@ -476,6 +497,7 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
                         }}
                         role="button"
                         tabIndex={0}
+                        text={text}
                         variant="compact"
                       />
                     );
@@ -485,7 +507,9 @@ export function UnoLocalPageClient({ labels }: { labels: UnoLocalPageLabels }) {
             ) : null}
 
             <RecentMoves
-              moves={describeRecentMoves(snapshot.history, view.players)}
+              moves={recentMoveLines(snapshot.eventLog, (event) =>
+                describeUnoEvent(event, text, playerName),
+              )}
               title={labels.recentMovesTitle}
             />
           </div>

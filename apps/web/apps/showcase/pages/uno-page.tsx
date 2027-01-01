@@ -1,6 +1,10 @@
 import type { AppLocale } from '@moritzbrantner/app-pack';
 
 import { UnoLocalPageClient } from '@/apps/showcase/components/uno-local-page-client';
+import {
+  createGameTableLabels,
+  createUnoGameText,
+} from '@/apps/showcase/pages/game-text';
 import { createTranslator } from '@/src/i18n/messages';
 
 export default async function UnoPage({ locale }: { locale: AppLocale }) {
@@ -13,15 +17,10 @@ export default async function UnoPage({ locale }: { locale: AppLocale }) {
         botLabel: t('botLabel'),
         cancelColorAction: t('wildChoiceCancel'),
         cardsLabel: t('cardsLabel'),
-        colors: {
-          blue: t('colors.blue'),
-          green: t('colors.green'),
-          red: t('colors.red'),
-          yellow: t('colors.yellow'),
-        },
         description: t('description'),
         discardPileLabel: t('discardPileLabel'),
         drawPileLabel: t('drawPileLabel'),
+        gameText: createUnoGameText(locale),
         handTitle: t('handTitle'),
         hintChooseColor: t('hintChooseColor'),
         hintDraw: t('hintDraw'),
@@ -42,12 +41,8 @@ export default async function UnoPage({ locale }: { locale: AppLocale }) {
         resultWon: t('resultWon'),
         rules: t('rules'),
         rulesTitle: t('rulesTitle'),
-        symbols: {
-          'draw-two': t('symbols.drawTwo'),
-          reverse: t('symbols.reverse'),
-          skip: t('symbols.skip'),
-        },
         tableLabel: t('tableLabel'),
+        tableLabels: createGameTableLabels(locale),
         title: t('title'),
         turnLabel: t('turnLabel'),
         waitingForPlayers: t('waitingForPlayers'),

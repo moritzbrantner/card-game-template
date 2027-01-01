@@ -28,6 +28,42 @@ export const unoPage = {
     reverse: 'Richtungswechsel',
     skip: 'Aussetzen',
   },
+  cardNames: {
+    colored: '{color} {symbol}',
+    wild: 'Farbwahl',
+    wildDrawFour: 'Zieh 4',
+  },
+  cardFace: {
+    drawTwo: 'Zieh 2',
+    reverse: 'Richtung',
+    skip: 'Aussetzen',
+    wild: 'Farbwahl',
+    wildDrawFour: 'Zieh 4',
+  },
+  actions: {
+    draw: 'Karte ziehen',
+    drawMany: '{count} Karten ziehen',
+    pass: 'Passen',
+    playAs: '{card} legen und {color} wählen',
+  },
+  events: {
+    played: '{player} hat {card} gelegt.',
+    playedWild: '{player} hat {card} gelegt und {color} gewählt.',
+    drewOne: '{player} hat eine Karte gezogen.',
+    drewMany: '{player} hat {count} Karten gezogen.',
+    penaltyOne: '{player} musste eine Karte ziehen.',
+    penaltyMany: '{player} musste {count} Karten ziehen.',
+    unoPenaltyOne: '{player} hat UNO nicht gerufen und eine Karte gezogen.',
+    unoPenaltyMany:
+      '{player} hat UNO nicht gerufen und {count} Karten gezogen.',
+    passed: '{player} hat gepasst.',
+    reversed: 'Die Spielrichtung hat gewechselt.',
+    skipped: '{player} musste aussetzen.',
+    stacked:
+      '{player} muss {count} Karten ziehen oder selbst eine Ziehkarte legen.',
+    swapped: '{player} und {target} haben ihre Karten getauscht.',
+    rotated: 'Alle haben ihre Karten weitergegeben.',
+  },
   rulesTitle: 'So wird gespielt',
   rules: [
     'Lege pro Zug eine Karte. Sie muss die gleiche Farbe, Zahl oder das gleiche Symbol haben wie die oberste Karte des Ablagestapels.',

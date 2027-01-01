@@ -14,6 +14,12 @@ export {
 } from './catalog.ts';
 export { parsePhase10Move, parsePhase10Setup } from './parsing.ts';
 export {
+  PHASE_10_CARD_KINDS,
+  PHASE_10_COLORS,
+  PHASE_10_EVENT_TYPES,
+  PHASE_10_REQUIREMENT_TYPES,
+} from './types.ts';
+export {
   defaultPhase10Phases,
   defaultPhase10Rules,
   formatPhase10PhaseLabel,
@@ -44,6 +50,7 @@ export type {
   Phase10Color,
   Phase10DiscardCardMove,
   Phase10DrawCardMove,
+  Phase10Event,
   Phase10ExamplePreset,
   Phase10ExamplePresetId,
   Phase10HitPhaseMove,

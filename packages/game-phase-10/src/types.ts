@@ -1,8 +1,11 @@
 import type { GameDefinition, GameMove, PlayerId } from '@repo/game-contracts';
 import type { SessionParticipant } from '@repo/game-session';
 
-export type Phase10Color = 'red' | 'yellow' | 'green' | 'blue';
-export type Phase10CardKind = 'number' | 'wild' | 'skip';
+export const PHASE_10_COLORS = ['red', 'yellow', 'green', 'blue'] as const;
+export type Phase10Color = (typeof PHASE_10_COLORS)[number];
+
+export const PHASE_10_CARD_KINDS = ['number', 'wild', 'skip'] as const;
+export type Phase10CardKind = (typeof PHASE_10_CARD_KINDS)[number];
 
 export type Phase10Card = {
   color: Phase10Color | 'wild' | 'skip';
@@ -20,19 +23,12 @@ export type Phase10Rules = {
   setSize: number;
 };
 
-export type Phase10PhaseRequirement =
-  | {
-      size: number;
-      type: 'set';
-    }
-  | {
-      size: number;
-      type: 'color';
-    }
-  | {
-      size: number;
-      type: 'run';
-    };
+export const PHASE_10_REQUIREMENT_TYPES = ['set', 'color', 'run'] as const;
+
+export type Phase10PhaseRequirement = {
+  size: number;
+  type: (typeof PHASE_10_REQUIREMENT_TYPES)[number];
+};
 
 export type Phase10PhaseDefinition = {
   id: string;
@@ -114,6 +110,65 @@ export type Phase10Move =
   | Phase10HitPhaseMove
   | Phase10DiscardCardMove;
 
+export type Phase10Event =
+  | {
+      /** From the draw pile: nobody else sees the card. */
+      type: 'card-drawn';
+      playerId: PlayerId;
+    }
+  | {
+      type: 'discard-taken';
+      playerId: PlayerId;
+      card: Phase10Card;
+    }
+  | {
+      type: 'phase-laid';
+      playerId: PlayerId;
+      phaseNumber: number;
+    }
+  | {
+      type: 'phase-hit';
+      playerId: PlayerId;
+      targetPlayerId: PlayerId;
+      groupIndex: number;
+      card: Phase10Card;
+    }
+  | {
+      type: 'card-discarded';
+      playerId: PlayerId;
+      card: Phase10Card;
+    }
+  | {
+      /** A Skip card was discarded on the skipped player. */
+      type: 'player-skipped';
+      playerId: PlayerId;
+      skippedPlayerId: PlayerId;
+    }
+  | {
+      type: 'round-started';
+      round: number;
+    }
+  | {
+      type: 'winner-declared';
+      playerId: PlayerId;
+    };
+
+const EVENT_TYPES: Record<Phase10Event['type'], true> = {
+  'card-drawn': true,
+  'discard-taken': true,
+  'phase-laid': true,
+  'phase-hit': true,
+  'card-discarded': true,
+  'player-skipped': true,
+  'round-started': true,
+  'winner-declared': true,
+};
+
+/** Every kind of event, for checks that each one is handled. */
+export const PHASE_10_EVENT_TYPES = Object.keys(
+  EVENT_TYPES,
+) as Phase10Event['type'][];
+
 export type Phase10PlayerView = {
   activePlayerId: PlayerId;
   discardTop: Phase10Card | null;
@@ -124,8 +179,12 @@ export type Phase10PlayerView = {
     move: Phase10Move;
   }>;
   matchResultBanner: string | null;
+  /** The number of the phase the viewer, or else the active player, is on. */
+  phaseNumber: number;
   phaseOrder: readonly string[];
   phaseLabel: string;
+  /** What every phase asks for, in playing order. */
+  phaseRequirements: readonly (readonly Phase10PhaseRequirement[])[];
   players: ReadonlyArray<{
     controller: SessionParticipant['controller'];
     displayName: string;

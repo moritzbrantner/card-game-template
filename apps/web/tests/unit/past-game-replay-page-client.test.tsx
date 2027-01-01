@@ -152,18 +152,18 @@ describe('PastGameReplayPageClient', () => {
       />,
     );
 
-    expect(screen.getByLabelText('red-4')).toBeTruthy();
-    expect(screen.getByLabelText('blue-1')).toBeTruthy();
+    expect(screen.getByLabelText('Red 4')).toBeTruthy();
+    expect(screen.getByLabelText('Blue 1')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Alice' }));
 
-    expect(screen.getByLabelText('red-4')).toBeTruthy();
-    expect(screen.queryByLabelText('blue-1')).toBeNull();
+    expect(screen.getByLabelText('Red 4')).toBeTruthy();
+    expect(screen.queryByLabelText('Blue 1')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Bob' }));
 
-    expect(screen.queryByLabelText('red-4')).toBeNull();
-    expect(screen.getByLabelText('blue-1')).toBeTruthy();
+    expect(screen.queryByLabelText('Red 4')).toBeNull();
+    expect(screen.getByLabelText('Blue 1')).toBeTruthy();
   });
 
   it('supports stepping through moves and minimizing the timeline rail', () => {

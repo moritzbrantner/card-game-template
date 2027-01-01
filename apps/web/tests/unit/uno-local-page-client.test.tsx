@@ -6,6 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createLocalGameSession } from '@repo/game-session';
 
 import { UnoLocalPageClient } from '@/apps/showcase/components/uno-local-page-client';
+import {
+  createGameTableLabels,
+  createUnoGameText,
+} from '@/apps/showcase/pages/game-text';
 
 const sessionSpies = vi.hoisted(() => ({
   restart: vi.fn(),
@@ -31,6 +35,24 @@ const drawMove = {
 };
 
 const snapshot = {
+  eventLog: [
+    [
+      {
+        type: 'card-played' as const,
+        playerId: 'p2',
+        cardId: 'green-skip',
+        cardKind: 'skip' as const,
+        cardColor: 'green' as const,
+        resultingColor: 'green' as const,
+        saidUno: true,
+      },
+      {
+        type: 'player-skipped' as const,
+        playerId: 'p2',
+        skippedPlayerId: 'p1',
+      },
+    ],
+  ],
   history: [],
   legalMoves: [],
   match: {
@@ -64,7 +86,7 @@ const snapshot = {
       },
       {
         id: 'draw-card:{}',
-        label: 'Draw a card',
+        label: 'Rules package label',
         move: drawMove,
       },
     ],
@@ -130,7 +152,8 @@ const snapshot = {
   viewerPlayerId: 'p1',
 };
 
-vi.mock('@repo/game-uno', () => ({
+vi.mock('@repo/game-uno', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@repo/game-uno')>()),
   createUnoAdapter: vi.fn(() => ({ kind: 'uno-adapter' })),
   createUnoBots: vi.fn(() => []),
   defaultUnoRules: {},
@@ -157,15 +180,10 @@ const labels = {
   botLabel: 'Bot',
   cancelColorAction: 'Cancel',
   cardsLabel: 'cards',
-  colors: {
-    blue: 'Blue',
-    green: 'Green',
-    red: 'Red',
-    yellow: 'Yellow',
-  },
   description: 'Play a local match against a deterministic bot.',
   discardPileLabel: 'Discard pile',
   drawPileLabel: 'Draw pile',
+  gameText: createUnoGameText('en'),
   handTitle: 'Your hand',
   hintChooseColor: 'Choose a color',
   hintDraw: 'Draw a card',
@@ -186,8 +204,8 @@ const labels = {
   resultWon: 'You won',
   rules: 'First rule\nSecond rule',
   rulesTitle: 'How to play',
-  symbols: { 'draw-two': 'Draw 2', reverse: 'Reverse', skip: 'Skip' },
   tableLabel: 'UNO table',
+  tableLabels: createGameTableLabels('en'),
   title: 'UNO-style',
   turnLabel: 'Turn',
   waitingForPlayers: 'Waiting',
@@ -223,6 +241,17 @@ describe('UnoLocalPageClient', () => {
       'Red 8 needs Green or Skip',
     );
     expect(sessionSpies.submitMove).not.toHaveBeenCalled();
+  });
+
+  it('names cards, buttons and the last moves from the page text, not from the labels of the rules package', () => {
+    render(<UnoLocalPageClient labels={labels} />);
+
+    expect(screen.getByRole('img', { name: 'Green Skip' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Draw a card' })).toBeTruthy();
+    expect(
+      screen.getByText('UNO Bot played Green Skip. Player One lost a turn.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Rules package label')).toBeNull();
   });
 
   it('starts a session with another seed when new cards are dealt', () => {

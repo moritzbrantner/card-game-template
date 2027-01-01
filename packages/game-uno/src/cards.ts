@@ -1,6 +1,9 @@
-import type { UnoCard, UnoCardKind, UnoColor } from './types.ts';
-
-export const COLORS: readonly UnoColor[] = ['red', 'yellow', 'green', 'blue'];
+import {
+  UNO_COLORS,
+  type UnoCard,
+  type UnoCardKind,
+  type UnoColor,
+} from './types.ts';
 
 function createCard(
   color: UnoColor | 'wild',
@@ -24,7 +27,7 @@ function createCard(
 export function createDeck(): UnoCard[] {
   const deck: UnoCard[] = [];
 
-  for (const color of COLORS) {
+  for (const color of UNO_COLORS) {
     deck.push(createCard(color, 'number', 0, 0));
 
     for (let value = 1; value <= 9; value += 1) {

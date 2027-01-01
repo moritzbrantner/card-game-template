@@ -1,6 +1,7 @@
 import { aboutPage } from './about-page';
 import { communicationPage } from './communication-page';
 import { formsPage } from './forms-page';
+import { gameTable } from './game-table';
 import { homePage } from './home-page';
 import { navigationBar } from './navigation-bar';
 import { pastGamesPage } from './past-games-page';
@@ -19,6 +20,7 @@ const showcaseMessages = {
   AboutPage: aboutPage,
   CommunicationPage: communicationPage,
   FormsPage: formsPage,
+  GameTable: gameTable,
   RemocnPage: remocnPage,
   ServerRequiredPage: serverRequiredPage,
   StoryPage: storyPage,

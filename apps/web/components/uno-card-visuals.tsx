@@ -9,12 +9,10 @@ import {
 } from '@moritzbrantner/card-games';
 import type { UnoCard, UnoColor } from '@repo/game-uno';
 
+import { unoCardName, type UnoCardText } from './uno-card-text';
+
 function joinClasses(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(' ');
-}
-
-function capitalize(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function getCardSymbol(card: UnoCard) {
@@ -31,23 +29,6 @@ function getCardSymbol(card: UnoCard) {
       return 'W';
     case 'wild-draw-four':
       return '+4';
-  }
-}
-
-function getCardActionLabel(card: UnoCard) {
-  switch (card.kind) {
-    case 'number':
-      return null;
-    case 'skip':
-      return 'Skip';
-    case 'reverse':
-      return 'Reverse';
-    case 'draw-two':
-      return 'Draw 2';
-    case 'wild':
-      return 'Wild';
-    case 'wild-draw-four':
-      return 'Draw 4';
   }
 }
 
@@ -143,9 +124,17 @@ function getCardShellClassName({
   );
 }
 
-function UnoCardFace({ card, compact }: { card: UnoCard; compact: boolean }) {
+function UnoCardFace({
+  card,
+  compact,
+  text,
+}: {
+  card: UnoCard;
+  compact: boolean;
+  text: UnoCardText;
+}) {
   const symbol = getCardSymbol(card);
-  const actionLabel = getCardActionLabel(card);
+  const actionLabel = card.kind === 'number' ? null : text.cardFace[card.kind];
   const isWild = card.color === 'wild';
 
   return (
@@ -207,10 +196,11 @@ function UnoCardFace({ card, compact }: { card: UnoCard; compact: boolean }) {
       {actionLabel ? (
         <span
           className={joinClasses(
-            'absolute bottom-[12%] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-zinc-950/82 font-bold uppercase tracking-[0.12em] text-white shadow-sm',
+            'absolute bottom-[12%] left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-zinc-950/82 font-bold uppercase text-white shadow-sm',
+            // Nine letters, as in "Aussetzen", have to fit a card 72 pixels wide.
             compact
-              ? 'px-2 py-0.5 text-[0.46rem]'
-              : 'px-2.5 py-1 text-[0.58rem]',
+              ? 'px-1.5 py-0.5 text-[0.46rem] tracking-[0.06em]'
+              : 'px-2.5 py-1 text-[0.58rem] tracking-[0.12em]',
           )}
         >
           {actionLabel}
@@ -221,19 +211,19 @@ function UnoCardFace({ card, compact }: { card: UnoCard; compact: boolean }) {
 }
 
 function UnoCardBack({
-  ariaLabel,
+  backText,
   cardClassName,
   compact,
   size,
 }: {
-  ariaLabel: string;
+  backText: string;
   cardClassName?: string;
   compact: boolean;
   size: PlayingCardSize;
 }) {
   return (
     <div
-      aria-label={ariaLabel}
+      aria-hidden="true"
       className={getCardShellClassName({
         className: cardClassName,
         compact,
@@ -244,7 +234,6 @@ function UnoCardBack({
       data-card-variant={compact ? 'compact' : 'standard'}
       data-uno-card=""
       data-uno-card-back=""
-      role="img"
     >
       <div
         className={joinClasses(
@@ -267,7 +256,7 @@ function UnoCardBack({
             compact ? 'text-[0.72rem]' : 'text-sm',
           )}
         >
-          Cards
+          {backText}
         </span>
       </div>
     </div>
@@ -279,7 +268,7 @@ export function UnoColorBadge({
   label,
 }: {
   color: UnoColor;
-  label?: string;
+  label: string;
 }) {
   return (
     <span
@@ -292,7 +281,7 @@ export function UnoColorBadge({
         aria-hidden="true"
         className="inline-flex h-2.5 w-2.5 rounded-full bg-white/85"
       />
-      {label ?? capitalize(color)}
+      {label}
     </span>
   );
 }
@@ -304,6 +293,7 @@ type UnoCardElementProps = Omit<
 
 export type UnoCardVisualProps = UnoCardElementProps & {
   card: UnoCard;
+  text: UnoCardText;
   size?: PlayingCardSize;
   selected?: boolean;
   interactive?: boolean;
@@ -318,6 +308,7 @@ export function UnoCardVisual({
   interactive = false,
   variant = 'standard',
   role,
+  text,
   ...cardProps
 }: UnoCardVisualProps) {
   const compact = variant === 'compact';
@@ -325,7 +316,7 @@ export function UnoCardVisual({
   return (
     <div
       {...cardProps}
-      aria-label={card.label}
+      aria-label={unoCardName(card, text)}
       className={getCardShellClassName({
         className,
         compact,
@@ -342,20 +333,26 @@ export function UnoCardVisual({
       data-uno-card=""
       role={role ?? 'img'}
     >
-      <UnoCardFace card={card} compact={compact} />
+      <UnoCardFace card={card} compact={compact} text={text} />
     </div>
   );
 }
 
 export function HiddenUnoCardStack({
+  backText,
   cardCount,
+  countLabel,
   label,
   size = 'sm',
   cardClassName,
   className,
   compact = false,
 }: {
+  /** Printed on the back of each card. */
+  backText: string;
   cardCount: number;
+  /** How many cards the stack holds, as a phrase such as "12 cards". */
+  countLabel: string;
   label: string;
   size?: PlayingCardSize;
   cardClassName?: string;
@@ -366,12 +363,12 @@ export function HiddenUnoCardStack({
     return (
       <div
         className={joinClasses('space-y-1', className)}
-        aria-label={`${label}: empty`}
+        aria-label={`${label}: ${countLabel}`}
       >
         <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-60">
           {label}
         </p>
-        <p className="text-sm font-medium text-inherit">No hidden cards</p>
+        <p className="text-sm font-medium text-inherit">{countLabel}</p>
       </div>
     );
   }
@@ -381,13 +378,13 @@ export function HiddenUnoCardStack({
   return (
     <div
       className={joinClasses('flex flex-wrap items-center gap-3', className)}
-      aria-label={`${label}: ${cardCount} hidden cards`}
+      aria-label={`${label}: ${countLabel}`}
     >
       <CardStack className="shrink-0" offsetX={9} offsetY={6} rotateStep={1.4}>
         {Array.from({ length: previewCount }, (_, index) => (
           <UnoCardBack
             key={`${label}:${index}`}
-            ariaLabel={`${label} hidden card ${index + 1}`}
+            backText={backText}
             cardClassName={cardClassName}
             compact={compact}
             size={size}
@@ -398,33 +395,43 @@ export function HiddenUnoCardStack({
         <p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-55">
           {label}
         </p>
-        <p className="text-sm font-medium text-inherit">
-          {cardCount} hidden cards
-        </p>
+        <p className="text-sm font-medium text-inherit">{countLabel}</p>
       </div>
     </div>
   );
 }
 
+export type UnoHandPreviewText = {
+  backText: string;
+  card: UnoCardText;
+  /** How many cards are face down, as a phrase such as "3 hidden cards". */
+  hiddenCount: string;
+  hiddenHandLabel: string;
+  visibleHandLabel: string;
+};
+
 export function UnoHandPreview({
   visibleCards,
   hiddenCount,
-  label,
   size = 'sm',
   className,
   getCardProps,
   layout = 'fan',
+  text,
 }: {
   visibleCards: readonly UnoCard[];
   hiddenCount: number;
-  label: string;
+  text: UnoHandPreviewText;
   size?: PlayingCardSize;
   className?: string;
   layout?: 'fan' | 'wrap';
   getCardProps?: (
     card: UnoCard,
     index: number,
-  ) => Omit<UnoCardVisualProps, 'card' | 'selected' | 'size' | 'variant'>;
+  ) => Omit<
+    UnoCardVisualProps,
+    'card' | 'selected' | 'size' | 'text' | 'variant'
+  >;
 }) {
   if (visibleCards.length === 0 && hiddenCount <= 0) {
     return null;
@@ -434,7 +441,7 @@ export function UnoHandPreview({
     <div className={joinClasses('space-y-3', className)}>
       {visibleCards.length > 0 && layout === 'fan' ? (
         <PlayerHand
-          aria-label={`${label} visible hand`}
+          aria-label={text.visibleHandLabel}
           className="-mx-3 overflow-x-auto px-3 pb-2"
           curve={6}
           overlap={16}
@@ -447,6 +454,7 @@ export function UnoHandPreview({
               {...getCardProps?.(card, index)}
               selected={index === visibleCards.length - 1 && hiddenCount === 0}
               size={size}
+              text={text.card}
             />
           ))}
         </PlayerHand>
@@ -454,7 +462,7 @@ export function UnoHandPreview({
 
       {visibleCards.length > 0 && layout === 'wrap' ? (
         <div
-          aria-label={`${label} visible hand`}
+          aria-label={text.visibleHandLabel}
           className="flex max-w-full flex-wrap justify-center gap-2 pb-1 sm:gap-3"
           role="group"
         >
@@ -470,6 +478,7 @@ export function UnoHandPreview({
                   index === visibleCards.length - 1 && hiddenCount === 0
                 }
                 size={size}
+                text={text.card}
                 variant="compact"
               />
             );
@@ -479,8 +488,10 @@ export function UnoHandPreview({
 
       {hiddenCount > 0 ? (
         <HiddenUnoCardStack
+          backText={text.backText}
           cardCount={hiddenCount}
-          label={`${label} hidden hand`}
+          countLabel={text.hiddenCount}
+          label={text.hiddenHandLabel}
           compact={layout === 'wrap'}
           size={size}
         />

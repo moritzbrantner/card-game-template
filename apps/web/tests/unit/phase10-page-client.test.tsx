@@ -4,6 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Phase10PageClient } from '@/apps/showcase/components/phase-10-page-client';
+import {
+  createGameTableLabels,
+  createPhase10GameText,
+} from '@/apps/showcase/pages/game-text';
 
 const sessionSpies = vi.hoisted(() => ({
   confirmHotseat: vi.fn(),
@@ -14,6 +18,28 @@ const sessionSpies = vi.hoisted(() => ({
 
 const snapshotState = vi.hoisted(() => ({
   current: {
+    eventLog: [
+      [
+        {
+          type: 'phase-laid',
+          playerId: 'p1',
+          phaseNumber: 1,
+        },
+      ],
+      [
+        {
+          type: 'card-discarded',
+          playerId: 'p2',
+          card: {
+            color: 'red',
+            id: 'discard-red-9',
+            kind: 'number',
+            label: 'Rules package label',
+            value: 9,
+          },
+        },
+      ],
+    ],
     history: [],
     legalMoves: [],
     match: {
@@ -72,8 +98,15 @@ const snapshotState = vi.hoisted(() => ({
         },
       ],
       matchResultBanner: null,
-      phaseOrder: ['Phase 1: 2 sets of 3'],
-      phaseLabel: 'Phase 1: 2 sets of 3',
+      phaseNumber: 1,
+      phaseOrder: ['Rules package label'],
+      phaseLabel: 'Rules package label',
+      phaseRequirements: [
+        [
+          { size: 3, type: 'set' },
+          { size: 3, type: 'set' },
+        ],
+      ],
       players: [
         {
           controller: 'human',
@@ -100,7 +133,7 @@ const snapshotState = vi.hoisted(() => ({
                 },
               ],
               cardIds: ['laid-red-5', 'laid-blue-5'],
-              label: 'Set of 5s',
+              label: 'Rules package label',
               type: 'set',
               value: 5,
             },
@@ -163,19 +196,12 @@ const labels = {
   addPhaseAction: 'Add phase',
   addRequirementActions: { color: 'Add color', run: 'Add run', set: 'Add set' },
   botLabel: 'Bot',
-  cardColors: {
-    blue: 'Blue',
-    green: 'Green',
-    red: 'Red',
-    skip: 'Skip',
-    wild: 'Wild',
-    yellow: 'Yellow',
-  },
   cardsLabel: 'cards',
   configureTitle: 'Change table',
   decreaseSetSizeAction: 'Size -',
   description: 'Local Phase 10 showcase.',
   emptyPileLabel: 'Empty',
+  gameText: createPhase10GameText('en'),
   handTitle: 'Your hand',
   hintDiscard: 'Discard a card. You collect {phase}',
   hintDraw: 'Take a card',
@@ -218,6 +244,7 @@ const labels = {
   startConfiguredRoundAction: 'Start configured round',
   tableDiscardLabel: 'Discard stack',
   tableDrawLabel: 'Draw stack',
+  tableLabels: createGameTableLabels('en'),
   title: 'Phase 10 local showcase',
   waitingForPlayers: 'No legal action is available for the current view.',
 };
@@ -293,6 +320,18 @@ describe('Phase10PageClient', () => {
     expect(sessionSpies.subscribe).toHaveBeenCalled();
     expect(window.location.search).toContain('preset=mixed-table');
     expect(window.location.search).toContain('phases=s3%2Bs3');
+  });
+
+  it('names phases, groups and the last moves from the page text, not from the labels of the rules package', () => {
+    render(<Phase10PageClient labels={labels} />);
+
+    expect(screen.getAllByText('Phase 1: 2 sets of 3')).not.toHaveLength(0);
+    expect(screen.getByText('Player One: Set of 5s')).toBeTruthy();
+    expect(
+      screen.getByText('Player One laid Phase 1: 2 sets of 3.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Phase Bot discarded Red 9.')).toBeTruthy();
+    expect(screen.queryByText(/Rules package label/)).toBeNull();
   });
 
   it('opens on a table against a bot', () => {

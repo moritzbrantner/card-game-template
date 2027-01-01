@@ -29,6 +29,7 @@ import {
   projectPhase10PlayerView,
   toPhase10PhaseTokens,
   type Phase10Card,
+  type Phase10Event,
   type Phase10Move,
   type Phase10PlayerView,
   type Phase10State,
@@ -40,12 +41,12 @@ import {
   getDefaultPhase10BotAiProfiles,
   type Phase10BotAiProfile,
 } from '@/src/domain/game-bot-ai/logic';
-import { GameSessionFrame } from './game-session';
+import { GameSessionFrame, type GameTableLabels } from './game-session';
 import {
-  describeRecentMoves,
   fillLabel,
   HowToPlay,
   RecentMoves,
+  recentMoveLines,
   responsiveHandClassName,
   TurnHint,
 } from './game-session/table-guidance';
@@ -53,14 +54,22 @@ import {
   Phase10Configurator,
   type Phase10ConfiguratorLabels,
 } from './phase-10-configurator';
+import {
+  describePhase10Action,
+  describePhase10Event,
+  phase10CardName,
+  phase10GroupName,
+  phase10PhaseName,
+  type Phase10GameText,
+} from './phase-10-game-text';
 
 type Phase10PageLabels = Phase10ConfiguratorLabels & {
   botLabel: string;
-  cardColors: Record<Phase10Card['color'], string>;
   cardsLabel: string;
   configureTitle: string;
   description: string;
   emptyPileLabel: string;
+  gameText: Phase10GameText;
   handTitle: string;
   hintDiscard: string;
   hintDraw: string;
@@ -88,6 +97,7 @@ type Phase10PageLabels = Phase10ConfiguratorLabels & {
   skippedLabel: string;
   tableDiscardLabel: string;
   tableDrawLabel: string;
+  tableLabels: GameTableLabels;
   title: string;
   waitingForPlayers: string;
 };
@@ -100,11 +110,18 @@ function createFirstTableConfig(): Phase10TableConfig {
   return { ...createDefaultPhase10TableConfig(), presetId: 'bot-duel' };
 }
 
+type Phase10Session = LocalGameSession<
+  Phase10State,
+  Phase10Move,
+  Phase10PlayerView,
+  Phase10Event
+>;
+
 function createSession(
   config: Phase10TableConfig,
   botAiProfiles: readonly Phase10BotAiProfile[],
   dealId: string | null,
-): LocalGameSession<Phase10State, Phase10Move, Phase10PlayerView> {
+): Phase10Session {
   const preset = getPhase10ExamplePreset(config.presetId);
   const seed = [
     'web-phase-10',
@@ -193,23 +210,11 @@ export function Phase10PageClient({
   const [snapshot, setSnapshot] = useState(() =>
     createSession(createFirstTableConfig(), botAiProfiles, null).getSnapshot(),
   );
-  const sessionRef = useRef<LocalGameSession<
-    Phase10State,
-    Phase10Move,
-    Phase10PlayerView
-  > | null>(null);
+  const sessionRef = useRef<Phase10Session | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const handleSnapshot = useEffectEvent(
-    (
-      nextSnapshot: ReturnType<
-        LocalGameSession<
-          Phase10State,
-          Phase10Move,
-          Phase10PlayerView
-        >['getSnapshot']
-      >,
-    ) => {
+    (nextSnapshot: ReturnType<Phase10Session['getSnapshot']>) => {
       startTransition(() => {
         setSnapshot(nextSnapshot);
         setRefusal(null);
@@ -263,6 +268,11 @@ export function Phase10PageClient({
     view.legalActions.map((action) => action.move.kind),
   );
   const mustDraw = legalMoveKinds.has('draw-card');
+  const text = labels.gameText;
+  const phaseNames = view.phaseRequirements.map((requirements, index) =>
+    phase10PhaseName(index + 1, requirements, text),
+  );
+  const currentPhaseName = phaseNames[view.phaseNumber - 1] ?? '';
 
   function playerName(playerId: string) {
     return (
@@ -282,7 +292,7 @@ export function Phase10PageClient({
 
     return viewer?.phaseComplete
       ? labels.hintPhaseLaid
-      : fillLabel(labels.hintDiscard, { phase: view.phaseLabel });
+      : fillLabel(labels.hintDiscard, { phase: currentPhaseName });
   }
 
   function resultText() {
@@ -303,7 +313,11 @@ export function Phase10PageClient({
 
   function refuseCard(card: Phase10Card) {
     if (mustDraw) {
-      setRefusal(fillLabel(labels.refusedBeforeDraw, { card: card.label }));
+      setRefusal(
+        fillLabel(labels.refusedBeforeDraw, {
+          card: phase10CardName(card, text),
+        }),
+      );
     }
   }
 
@@ -314,7 +328,7 @@ export function Phase10PageClient({
     return (
       <PlayingCard
         key={card.id}
-        aria-label={card.label}
+        aria-label={phase10CardName(card, text)}
         artwork={
           <div
             className={cn(
@@ -331,7 +345,7 @@ export function Phase10PageClient({
               {getCardSymbol(card)}
             </span>
             <span className="text-[0.7rem] font-bold leading-none">
-              {labels.cardColors[card.color]}
+              {text.cardColors[card.color]}
             </span>
           </div>
         }
@@ -377,7 +391,7 @@ export function Phase10PageClient({
         actions={[
           ...view.legalActions.map((action) => ({
             id: action.id,
-            label: action.label,
+            label: describePhase10Action(action.move, view, text),
             onSelect: () => {
               sessionRef.current?.submitMove(action.move);
             },
@@ -388,6 +402,7 @@ export function Phase10PageClient({
         actionsLabel={labels.legalActionsTitle}
         emptyActionsLabel={labels.waitingForPlayers}
         eyebrow={labels.localModeBadge}
+        labels={labels.tableLabels}
         participants={view.players.map((player) => ({
           detail: [
             player.controller === 'human' ? labels.humanLabel : labels.botLabel,
@@ -405,7 +420,7 @@ export function Phase10PageClient({
           {
             id: 'phase',
             label: labels.phaseLabel,
-            value: view.phaseLabel,
+            value: currentPhaseName,
           },
           {
             id: 'round',
@@ -463,7 +478,9 @@ export function Phase10PageClient({
                   {labels.tableDiscardLabel}
                 </p>
                 <p className="text-sm text-white/70">
-                  {view.discardTop?.label ?? labels.emptyPileLabel}
+                  {view.discardTop
+                    ? phase10CardName(view.discardTop, text)
+                    : labels.emptyPileLabel}
                 </p>
               </div>
             </div>
@@ -511,8 +528,14 @@ export function Phase10PageClient({
                 </div>
                 <PlayerHand
                   aria-label={labels.handTitle}
+                  cardActionsLabel={labels.tableLabels.cardActionsLabel}
                   className={responsiveHandClassName}
                   curve={2}
+                  describeSelection={(cardLabel) =>
+                    fillLabel(labels.tableLabels.cardSelected, {
+                      card: cardLabel ?? '',
+                    })
+                  }
                   hoverLift={10}
                   overlap={10}
                   spreadDegrees={6}
@@ -532,7 +555,7 @@ export function Phase10PageClient({
                     player.laidGroups.map((group, index) => (
                       <div key={`${player.playerId}-${index}`}>
                         <p className="text-sm text-white/80">
-                          {player.displayName}: {group.label}
+                          {player.displayName}: {phase10GroupName(group, text)}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {group.cards.map((card) => renderCard(card, 'laid'))}
@@ -545,19 +568,24 @@ export function Phase10PageClient({
             ) : null}
 
             <RecentMoves
-              moves={describeRecentMoves(snapshot.history, view.players)}
+              moves={recentMoveLines(snapshot.eventLog, (event) =>
+                describePhase10Event(event, text, {
+                  phaseRequirements: view.phaseRequirements,
+                  playerName,
+                }),
+              )}
               title={labels.recentMovesTitle}
             />
           </div>
         }
         aside={
-          view.phaseOrder.length > 1 ? (
+          phaseNames.length > 1 ? (
             <div>
               <h3 className="text-sm font-semibold text-white">
                 {labels.phaseOrderTitle}
               </h3>
               <div className="mt-2 flex flex-wrap gap-2">
-                {view.phaseOrder.map((phaseLabel, index) => (
+                {phaseNames.map((phaseLabel, index) => (
                   <Badge
                     key={`${phaseLabel}-${index}`}
                     className="border-white/18 bg-white/10 text-white hover:bg-white/10"
@@ -580,6 +608,7 @@ export function Phase10PageClient({
         <div className="mt-2">
           <Phase10Configurator
             config={draftConfig}
+            gameText={text}
             labels={labels}
             onChange={setDraftConfig}
             onStart={() => {

@@ -3,11 +3,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { createUnoGameText } from '@/apps/showcase/pages/game-text';
 import {
   HiddenUnoCardStack,
   UnoCardVisual,
   UnoHandPreview,
 } from '@/components/uno-card-visuals';
+
+const english = createUnoGameText('en');
+const german = createUnoGameText('de');
 
 describe('UNO card visuals', () => {
   it('renders UNO cards as dedicated full-face surfaces', () => {
@@ -20,6 +24,7 @@ describe('UNO card visuals', () => {
           label: 'Red 8',
           value: 8,
         }}
+        text={english}
         variant="compact"
       />,
     );
@@ -33,10 +38,37 @@ describe('UNO card visuals', () => {
     expect(card.textContent).toContain('8');
   });
 
+  it('names a card and prints its face in the language of the page, not of the stored label', () => {
+    render(
+      <UnoCardVisual
+        card={{
+          color: 'green',
+          id: 'green-skip',
+          kind: 'skip',
+          label: 'Green Skip',
+        }}
+        text={german}
+      />,
+    );
+
+    const card = screen.getByRole('img', { name: 'Grün Aussetzen' });
+
+    expect(card.textContent).toContain('Aussetzen');
+    expect(card.textContent).not.toMatch(/skip/i);
+  });
+
   it('uses the same self-contained card shell for hidden UNO cards', () => {
     const { container } = render(
-      <HiddenUnoCardStack cardCount={3} compact label="Draw pile" />,
+      <HiddenUnoCardStack
+        backText="Karten"
+        cardCount={3}
+        compact
+        countLabel="3 Karten"
+        label="Nachziehstapel"
+      />,
     );
+
+    expect(screen.getByLabelText('Nachziehstapel: 3 Karten')).toBeTruthy();
 
     const backs = container.querySelectorAll('[data-uno-card-back]');
 
@@ -44,6 +76,7 @@ describe('UNO card visuals', () => {
     for (const back of backs) {
       expect(back.querySelector('[data-uno-card-face]')).toBeTruthy();
       expect(back.querySelector('.mb-playing-card__frame')).toBeNull();
+      expect(back.textContent).toContain('Karten');
     }
   });
 
@@ -51,8 +84,14 @@ describe('UNO card visuals', () => {
     const { container } = render(
       <UnoHandPreview
         hiddenCount={0}
-        label="Alice"
         layout="wrap"
+        text={{
+          backText: 'Cards',
+          card: english,
+          hiddenCount: '0 hidden cards',
+          hiddenHandLabel: 'Alice hidden hand',
+          visibleHandLabel: 'Alice visible hand',
+        }}
         visibleCards={[
           {
             color: 'red',

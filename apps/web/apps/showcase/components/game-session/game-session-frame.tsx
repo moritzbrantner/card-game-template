@@ -13,6 +13,7 @@ import { cn } from '@moritzbrantner/ui';
 import type {
   GameSessionAction,
   GameSessionBadge,
+  GameSessionFrameLabels,
   GameSessionFrameProps,
   GameSessionParticipant,
 } from './types';
@@ -31,11 +32,14 @@ function badgeClassName(tone: GameSessionBadge['tone']) {
   }
 }
 
-function participantBadges(participant: GameSessionParticipant) {
+function participantBadges(
+  participant: GameSessionParticipant,
+  labels: GameSessionFrameLabels,
+) {
   return [
-    participant.isViewer ? 'You' : null,
-    participant.isActor ? 'Actor' : null,
-    participant.isActive ? 'Turn' : null,
+    participant.isViewer ? labels.viewerBadge : null,
+    participant.isActor ? labels.actorBadge : null,
+    participant.isActive ? labels.turnBadge : null,
   ].filter((label): label is string => label !== null);
 }
 
@@ -146,6 +150,7 @@ export function GameSessionFrame({
   error,
   eyebrow,
   footer,
+  labels,
   participants = [],
   pending = false,
   result,
@@ -256,9 +261,9 @@ export function GameSessionFrame({
                         </span>
                       ) : null}
                     </span>
-                    {participantBadges(participant).length > 0 ? (
+                    {participantBadges(participant, labels).length > 0 ? (
                       <span className="flex shrink-0 gap-1">
-                        {participantBadges(participant).map((label) => (
+                        {participantBadges(participant, labels).map((label) => (
                           <span
                             key={label}
                             className="rounded-full border border-white/12 bg-black/20 px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wide text-white/70"
@@ -314,15 +319,15 @@ export function GameSessionFrame({
               <div className="mx-auto mb-5 max-w-6xl [@media(hover:none)]:hidden">
                 <CardDropZone
                   activeClassName="border-emerald-300/70 bg-emerald-400/14 shadow-[0_0_0_2px_rgba(110,231,183,0.16)]"
-                  aria-label={`${actionsLabel} discard pile drop target`}
+                  aria-label={labels.discardDropLabel}
                   className="rounded-2xl border border-dashed border-white/18 bg-white/6 px-4 py-3 transition-[border-color,background-color,box-shadow]"
                   target="discard-pile"
                 >
                   <p className="text-sm font-semibold text-white">
-                    Discard pile
+                    {labels.discardDropTitle}
                   </p>
                   <p className="mt-1 text-sm text-white/68">
-                    Drag a card here to discard it.
+                    {labels.discardDropHint}
                   </p>
                 </CardDropZone>
               </div>

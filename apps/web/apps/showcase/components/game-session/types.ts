@@ -31,7 +31,27 @@ export type GameSessionAction = {
   onSelect(): void;
 };
 
+/** The words of the frame itself, in the language of the page. */
+export type GameSessionFrameLabels = {
+  /** Marks the player who may act although it is not their turn. */
+  actorBadge: string;
+  discardDropHint: string;
+  /** Names the area a card is dragged to, apart from the pile itself. */
+  discardDropLabel: string;
+  discardDropTitle: string;
+  turnBadge: string;
+  viewerBadge: string;
+};
+
+/** The frame's words and those of a hand whose cards can be selected. */
+export type GameTableLabels = GameSessionFrameLabels & {
+  cardActionsLabel: string;
+  /** Says which card is selected, from `{card}`. */
+  cardSelected: string;
+};
+
 export type GameSessionFrameProps = {
+  labels: GameSessionFrameLabels;
   title: string;
   subtitle?: ReactNode;
   eyebrow?: ReactNode;

@@ -1,6 +1,10 @@
 import type { AppLocale } from '@moritzbrantner/app-pack';
 
 import { Phase10PageClient } from '@/apps/showcase/components/phase-10-page-client';
+import {
+  createGameTableLabels,
+  createPhase10GameText,
+} from '@/apps/showcase/pages/game-text';
 import { listPhase10BotAiProfiles } from '@/src/domain/game-bot-ai/service';
 import { createTranslator } from '@/src/i18n/messages';
 
@@ -19,19 +23,12 @@ export default async function Phase10Page({ locale }: { locale: AppLocale }) {
           set: t('addRequirementActions.set'),
         },
         botLabel: t('botLabel'),
-        cardColors: {
-          blue: t('cardColors.blue'),
-          green: t('cardColors.green'),
-          red: t('cardColors.red'),
-          skip: t('cardColors.skip'),
-          wild: t('cardColors.wild'),
-          yellow: t('cardColors.yellow'),
-        },
         cardsLabel: t('cardsLabel'),
         configureTitle: t('configureTitle'),
         decreaseSetSizeAction: t('decreaseSetSizeAction'),
         description: t('description'),
         emptyPileLabel: t('emptyPileLabel'),
+        gameText: createPhase10GameText(locale),
         handTitle: t('handTitle'),
         hintDiscard: t('hintDiscard'),
         hintDraw: t('hintDraw'),
@@ -73,6 +70,7 @@ export default async function Phase10Page({ locale }: { locale: AppLocale }) {
         startConfiguredRoundAction: t('startConfiguredRoundAction'),
         tableDiscardLabel: t('tableDiscardLabel'),
         tableDrawLabel: t('tableDrawLabel'),
+        tableLabels: createGameTableLabels(locale),
         title: t('title'),
         waitingForPlayers: t('waitingForPlayers'),
       }}

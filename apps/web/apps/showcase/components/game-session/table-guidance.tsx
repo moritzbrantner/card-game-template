@@ -72,31 +72,30 @@ export function HowToPlay({ rules, title }: { rules: string; title: string }) {
 const RECENT_MOVE_COUNT = 4;
 
 /**
- * The newest entries of a match history, oldest first. The rules packages
- * describe moves with player ids, so those are replaced by the shown names.
+ * One line for each of the newest moves, oldest first. A move is put into
+ * words from the events the rules package reports for it, so the text is in
+ * the language of the page.
  */
-export function describeRecentMoves(
-  history: readonly { state: { lastEvent: string } }[],
-  players: readonly { displayName: string; playerId: string }[],
+export function recentMoveLines<TEvent>(
+  eventLog: readonly (readonly TEvent[])[],
+  describeEvent: (event: TEvent) => string | null,
 ) {
-  const nameById = new Map(
-    players.map((player) => [player.playerId, player.displayName]),
-  );
-
-  return history
-    .slice(1)
-    .slice(-RECENT_MOVE_COUNT)
-    .map((entry) =>
-      entry.state.lastEvent.replace(
-        /\w+/g,
-        (word) => nameById.get(word) ?? word,
-      ),
-    );
+  return eventLog
+    .map((events) =>
+      events
+        .map(describeEvent)
+        .filter((sentence) => sentence !== null)
+        .join(' '),
+    )
+    .filter((line) => line !== '')
+    .slice(-RECENT_MOVE_COUNT);
 }
 
-export function fillLabel(template: string, values: Record<string, string>) {
-  return template.replace(
-    /\{(\w+)\}/g,
-    (placeholder, key: string) => values[key] ?? placeholder,
+export function fillLabel(
+  template: string,
+  values: Record<string, string | number>,
+) {
+  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+    String(values[key] ?? placeholder),
   );
 }
