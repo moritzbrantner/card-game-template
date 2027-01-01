@@ -21,7 +21,7 @@ import type {
   PersistedPokerMatchSnapshotDto,
 } from '@/src/domain/game-matches/contracts';
 import { readProblemDetail } from '@/src/http/problem-client';
-import { GameSessionFrame } from './game-session';
+import { GameSessionFrame, type GameSessionFrameLabels } from './game-session';
 
 type PokerPageLabels = {
   activeMatchDescription: string;
@@ -39,6 +39,7 @@ type PokerPageLabels = {
   holeCardsHidden: string;
   lastWinnerLabel: string;
   legalActionsTitle: string;
+  tableLabels: GameSessionFrameLabels;
   nameLabel: string;
   noActiveMatch: string;
   phaseLabel: string;
@@ -442,6 +443,7 @@ export function PokerPageClient({ labels }: { labels: PokerPageLabels }) {
                 },
               }))}
               actionsLabel={labels.legalActionsTitle}
+              labels={labels.tableLabels}
               badges={[
                 {
                   id: 'status',

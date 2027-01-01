@@ -21,6 +21,17 @@ import { PlayingCard, type PlayingCardProps } from './playing-card';
 
 export interface PlayerHandProps extends CardFanProps {
   label?: ReactNode;
+  /** Names the buttons that act on the selected card. Defaults to English. */
+  cardActionsLabel?: string;
+  /**
+   * Says which card is selected, given its `aria-label`, or `null` for a card
+   * without one. Defaults to English.
+   */
+  describeSelection?: (cardLabel: string | null) => string;
+}
+
+function describeSelectionInEnglish(cardLabel: string | null) {
+  return cardLabel ? `${cardLabel} selected` : 'Card selected';
 }
 
 function cardIdFromKey(key: unknown) {
@@ -58,8 +69,10 @@ function getSelectedCardLabel(
 export function PlayerHand({
   label = 'Player hand',
   'aria-label': ariaLabel,
+  cardActionsLabel,
   className,
   children,
+  describeSelection = describeSelectionInEnglish,
   ...divProps
 }: PlayerHandProps) {
   const actionRegistry = useCardActionRegistry();
@@ -194,10 +207,10 @@ export function PlayerHand({
             setSelectedCardId(null);
           },
         }))}
-        label={`${accessibleLabel ?? 'Player hand'} card actions`}
-        selectionLabel={
-          selectedCardLabel ? `${selectedCardLabel} selected` : 'Card selected'
+        label={
+          cardActionsLabel ?? `${accessibleLabel ?? 'Player hand'} card actions`
         }
+        selectionLabel={describeSelection(selectedCardLabel)}
       />
     </div>
   );

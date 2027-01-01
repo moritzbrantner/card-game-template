@@ -155,6 +155,7 @@ function applyPlayCard(
       cardId: card.id,
       cardKind: card.kind,
       cardColor: card.color,
+      ...(card.value === undefined ? {} : { cardValue: card.value }),
       resultingColor: currentColor,
       saidUno: Boolean(move.payload.sayUno),
       ...(move.payload.targetPlayerId

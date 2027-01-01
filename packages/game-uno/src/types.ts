@@ -7,14 +7,18 @@ import type {
 } from '@repo/game-contracts';
 import type { SessionParticipant } from '@repo/game-session';
 
-export type UnoColor = 'red' | 'yellow' | 'green' | 'blue';
-export type UnoCardKind =
-  | 'number'
-  | 'skip'
-  | 'reverse'
-  | 'draw-two'
-  | 'wild'
-  | 'wild-draw-four';
+export const UNO_COLORS = ['red', 'yellow', 'green', 'blue'] as const;
+export type UnoColor = (typeof UNO_COLORS)[number];
+
+export const UNO_CARD_KINDS = [
+  'number',
+  'skip',
+  'reverse',
+  'draw-two',
+  'wild',
+  'wild-draw-four',
+] as const;
+export type UnoCardKind = (typeof UNO_CARD_KINDS)[number];
 
 export type UnoCard = {
   color: UnoColor | 'wild';
@@ -68,6 +72,8 @@ export type UnoEvent =
       cardId: string;
       cardKind: UnoCardKind;
       cardColor: UnoCard['color'];
+      /** The number of a number card. */
+      cardValue?: number;
       resultingColor: UnoColor;
       saidUno: boolean;
       targetPlayerId?: PlayerId;
@@ -114,6 +120,21 @@ export type UnoEvent =
       type: 'winner-declared';
       playerId: PlayerId;
     };
+
+const EVENT_TYPES: Record<UnoEvent['type'], true> = {
+  'card-played': true,
+  'cards-drawn': true,
+  'turn-passed': true,
+  'direction-reversed': true,
+  'player-skipped': true,
+  'draw-penalty-stacked': true,
+  'hands-swapped': true,
+  'hands-rotated': true,
+  'winner-declared': true,
+};
+
+/** Every kind of event, for checks that each one is handled. */
+export const UNO_EVENT_TYPES = Object.keys(EVENT_TYPES) as UnoEvent['type'][];
 
 export type UnoPlayerView = {
   activeColor: UnoColor;

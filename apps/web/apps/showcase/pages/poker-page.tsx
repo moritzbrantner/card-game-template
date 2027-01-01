@@ -1,6 +1,7 @@
 import { isGithubPagesBuild, type AppLocale } from '@moritzbrantner/app-pack';
 
 import { PokerPageClient } from '@/apps/showcase/components/poker-page-client';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
 import { ServerRequiredPage } from '@/apps/showcase/pages/server-required-page';
 import { createTranslator } from '@/src/i18n/messages';
 
@@ -29,6 +30,7 @@ export default async function PokerPage({ locale }: { locale: AppLocale }) {
         holeCardsHidden: t('holeCardsHidden'),
         lastWinnerLabel: t('lastWinnerLabel'),
         legalActionsTitle: t('legalActionsTitle'),
+        tableLabels: createGameTableLabels(locale),
         nameLabel: t('nameLabel'),
         noActiveMatch: t('noActiveMatch'),
         phaseLabel: t('phaseLabel'),

@@ -10,6 +10,9 @@ import {
 } from '@moritzbrantner/card-games';
 
 import { GameSessionFrame } from '@/apps/showcase/components/game-session';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
+
+const labels = createGameTableLabels('en');
 import { CardActionPileControl } from '@moritzbrantner/card-games';
 
 function createDataTransfer() {
@@ -32,6 +35,7 @@ describe('GameSessionFrame card controls', () => {
 
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[
           {
             id: 'draw-card:{}',
@@ -81,6 +85,7 @@ describe('GameSessionFrame card controls', () => {
 
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[
           {
             id: 'discard-card:{"cardId":"red-5"}',
@@ -106,9 +111,7 @@ describe('GameSessionFrame card controls', () => {
     );
 
     const card = screen.getByRole('button', { name: 'Red 5' });
-    const target = screen.getByLabelText(
-      'Legal actions discard pile drop target',
-    );
+    const target = screen.getByLabelText('Discard pile drop target');
 
     fireEvent.dragStart(card, { dataTransfer });
     expect(dataTransfer.getData(CARD_DRAG_MIME_TYPE)).toBe('red-5');
@@ -124,6 +127,7 @@ describe('GameSessionFrame card controls', () => {
 
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[
           {
             id: 'play-card:{"cardId":"creature-1"}',

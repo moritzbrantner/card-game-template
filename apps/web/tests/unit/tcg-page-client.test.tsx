@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TcgPageClient } from '@/apps/showcase/components/tcg-page-client';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
 
 const labels = {
   activeMatchDescription: 'Server authoritative Arcane Duel match.',
@@ -22,6 +23,7 @@ const labels = {
   handLabel: 'Hand',
   lastWinnerLabel: 'Last winner',
   legalActionsTitle: 'Legal actions',
+  tableLabels: createGameTableLabels('en'),
   lifeLabel: 'Life',
   manaLabel: 'Mana',
   nameLabel: 'Player name',

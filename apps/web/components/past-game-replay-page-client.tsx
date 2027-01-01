@@ -28,7 +28,26 @@ import {
   YAxis,
 } from 'recharts';
 
+import type { UnoCardText } from '@/components/uno-card-text';
 import { UnoHandPreview } from '@/components/uno-card-visuals';
+
+// This page has no message catalogue yet: all of its text is English.
+const CARD_TEXT: UnoCardText = {
+  cardFace: {
+    'draw-two': 'Draw 2',
+    reverse: 'Reverse',
+    skip: 'Skip',
+    wild: 'Wild',
+    'wild-draw-four': 'Draw 4',
+  },
+  cardNames: {
+    colored: '{color} {symbol}',
+    wild: 'Wild',
+    wildDrawFour: 'Wild Draw 4',
+  },
+  colors: { blue: 'Blue', green: 'Green', red: 'Red', yellow: 'Yellow' },
+  symbols: { 'draw-two': 'Draw 2', reverse: 'Reverse', skip: 'Skip' },
+};
 
 type ReplayPerspective = {
   id: string;
@@ -328,7 +347,13 @@ export function PastGameReplayPageClient({
                       <UnoHandPreview
                         className="mt-4"
                         hiddenCount={hiddenCount}
-                        label={player.displayName}
+                        text={{
+                          backText: 'Cards',
+                          card: CARD_TEXT,
+                          hiddenCount: `${hiddenCount} hidden cards`,
+                          hiddenHandLabel: `${player.displayName} hidden hand`,
+                          visibleHandLabel: `${player.displayName} visible hand`,
+                        }}
                         visibleCards={player.visibleCards}
                       />
                     </div>

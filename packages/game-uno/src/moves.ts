@@ -1,9 +1,14 @@
 import type { MatchState, PlayerId, PlayerProfile } from '@repo/game-contracts';
 
-import { COLORS } from './cards.ts';
 import { getTopDiscard } from './match-state.ts';
 import { createUnoPlayPayload } from './parsing.ts';
-import type { UnoCard, UnoMove, UnoPlayCardMove, UnoState } from './types.ts';
+import {
+  UNO_COLORS,
+  type UnoCard,
+  type UnoMove,
+  type UnoPlayCardMove,
+  type UnoState,
+} from './types.ts';
 
 export function isUnoPlayCardMove(move: UnoMove): move is UnoPlayCardMove {
   return move.kind === 'play-card';
@@ -105,7 +110,7 @@ function createPlayCardMoves(
       : [undefined];
   const chosenColors =
     card.kind === 'wild' || card.kind === 'wild-draw-four'
-      ? COLORS
+      ? UNO_COLORS
       : [undefined];
 
   const moves: UnoPlayCardMove[] = [];

@@ -4,11 +4,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GameSessionFrame } from '@/apps/showcase/components/game-session';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
+
+const labels = createGameTableLabels('en');
 
 describe('GameSessionFrame', () => {
   it('renders the shared play frame from normalized data and slots', () => {
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[
           {
             id: 'draw',
@@ -69,6 +73,7 @@ describe('GameSessionFrame', () => {
 
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[
           {
             id: 'enabled',
@@ -99,6 +104,7 @@ describe('GameSessionFrame', () => {
   it('renders empty action, pending, announcement, and error states', () => {
     render(
       <GameSessionFrame
+        labels={labels}
         actions={[]}
         actionsLabel="Legal actions"
         announcement="Move accepted."

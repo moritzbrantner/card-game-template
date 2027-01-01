@@ -22,7 +22,7 @@ import type {
   PersistedTcgMatchSnapshotDto,
 } from '@/src/domain/game-matches/contracts';
 import { readProblemDetail } from '@/src/http/problem-client';
-import { GameSessionFrame } from './game-session';
+import { GameSessionFrame, type GameSessionFrameLabels } from './game-session';
 
 type TcgPageLabels = {
   activeMatchDescription: string;
@@ -41,6 +41,7 @@ type TcgPageLabels = {
   handLabel: string;
   lastWinnerLabel: string;
   legalActionsTitle: string;
+  tableLabels: GameSessionFrameLabels;
   lifeLabel: string;
   manaLabel: string;
   nameLabel: string;
@@ -423,6 +424,7 @@ export function TcgPageClient({ labels }: { labels: TcgPageLabels }) {
                 },
               }))}
               actionsLabel={labels.legalActionsTitle}
+              labels={labels.tableLabels}
               badges={[
                 {
                   id: 'status',

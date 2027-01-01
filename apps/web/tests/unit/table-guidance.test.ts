@@ -1,31 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeRecentMoves } from '@/apps/showcase/components/game-session/table-guidance';
+import { recentMoveLines } from '@/apps/showcase/components/game-session/table-guidance';
 
-const players = [
-  { displayName: 'Player One', playerId: 'p1' },
-  { displayName: 'House Bot', playerId: 'p2' },
-];
-
-function historyOf(...events: string[]) {
-  return events.map((lastEvent) => ({ state: { lastEvent } }));
-}
-
-describe('describeRecentMoves', () => {
-  it('shows names instead of player ids and leaves out the start of the match', () => {
+describe('recentMoveLines', () => {
+  it('puts the events of one move on one line and leaves out silent events', () => {
     expect(
-      describeRecentMoves(
-        historyOf('Opening discard: Green 2', 'p2 forced p1 to draw 2'),
-        players,
+      recentMoveLines([['played', 'drew'], ['won']], (event) =>
+        event === 'won' ? null : `${event}.`,
       ),
-    ).toEqual(['House Bot forced Player One to draw 2']);
+    ).toEqual(['played. drew.']);
   });
 
   it('keeps only the newest moves', () => {
     expect(
-      describeRecentMoves(
-        historyOf('start', 'one', 'two', 'three', 'four', 'five'),
-        players,
+      recentMoveLines(
+        [['one'], ['two'], ['three'], ['four'], ['five']],
+        (event) => event,
       ),
     ).toEqual(['two', 'three', 'four', 'five']);
   });

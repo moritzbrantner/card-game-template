@@ -1,7 +1,12 @@
 import type { PlayerId } from '@repo/game-contracts';
 
-import { COLORS } from './cards.ts';
-import type { UnoColor, UnoMove, UnoPlayCardMove, UnoSetup } from './types.ts';
+import {
+  UNO_COLORS,
+  type UnoColor,
+  type UnoMove,
+  type UnoPlayCardMove,
+  type UnoSetup,
+} from './types.ts';
 
 const UNO_RULE_KEYS = [
   'drawStacking',
@@ -27,7 +32,7 @@ function assertNoUnknownKeys(
 }
 
 function parseUnoColor(value: unknown): UnoColor {
-  if (COLORS.includes(value as UnoColor)) {
+  if (UNO_COLORS.includes(value as UnoColor)) {
     return value as UnoColor;
   }
 

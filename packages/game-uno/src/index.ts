@@ -12,6 +12,7 @@ export {
 } from './catalog.ts';
 export { canonicalizeUnoMove, parseUnoMove, parseUnoSetup } from './parsing.ts';
 export { summarizeUnoReplay } from './replay-analysis.ts';
+export { UNO_CARD_KINDS, UNO_COLORS, UNO_EVENT_TYPES } from './types.ts';
 export type {
   UnoCard,
   UnoCardKind,

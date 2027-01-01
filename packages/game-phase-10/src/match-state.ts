@@ -1,22 +1,20 @@
 import type { MatchState, PlayerId } from '@repo/game-contracts';
 import { shuffleWithSeed } from '@repo/card-kit';
 
-import type {
-  Phase10Card,
-  Phase10Color,
-  Phase10PhaseDefinition,
-  Phase10PlayerPhaseState,
-  Phase10Rules,
-  Phase10State,
+import {
+  PHASE_10_COLORS,
+  type Phase10Card,
+  type Phase10PhaseDefinition,
+  type Phase10PlayerPhaseState,
+  type Phase10Rules,
+  type Phase10State,
 } from './types.ts';
-
-const COLORS: readonly Phase10Color[] = ['red', 'yellow', 'green', 'blue'];
 
 function createDeck(includeSkips: boolean): Phase10Card[] {
   const cards: Phase10Card[] = [];
 
   for (let copy = 0; copy < 2; copy += 1) {
-    for (const color of COLORS) {
+    for (const color of PHASE_10_COLORS) {
       for (let value = 1; value <= 12; value += 1) {
         cards.push({
           color,

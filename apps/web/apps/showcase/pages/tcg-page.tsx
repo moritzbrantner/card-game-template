@@ -1,6 +1,7 @@
 import { isGithubPagesBuild, type AppLocale } from '@moritzbrantner/app-pack';
 
 import { TcgPageClient } from '@/apps/showcase/components/tcg-page-client';
+import { createGameTableLabels } from '@/apps/showcase/pages/game-text';
 import { ServerRequiredPage } from '@/apps/showcase/pages/server-required-page';
 import { createTranslator } from '@/src/i18n/messages';
 
@@ -30,6 +31,7 @@ export default async function TcgPage({ locale }: { locale: AppLocale }) {
         handLabel: t('handLabel'),
         lastWinnerLabel: t('lastWinnerLabel'),
         legalActionsTitle: t('legalActionsTitle'),
+        tableLabels: createGameTableLabels(locale),
         lifeLabel: t('lifeLabel'),
         manaLabel: t('manaLabel'),
         nameLabel: t('nameLabel'),

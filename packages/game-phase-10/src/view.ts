@@ -3,6 +3,7 @@ import type {
   SessionParticipant,
 } from '@repo/game-session';
 
+import { getPhase10PhaseRequirements } from './phase-definitions.ts';
 import type { Phase10Move, Phase10PlayerView, Phase10State } from './types.ts';
 
 function describeMove(
@@ -74,9 +75,13 @@ export function projectPhase10PlayerView(
           )?.displayName ?? input.matchResult.winnerIds[0]
         }`
       : null,
+    phaseNumber: focusPhase?.phaseNumber ?? 1,
     phaseOrder: input.state.state.phaseDefinitions.map((phase) => phase.label),
     phaseLabel:
       focusPhase?.label ?? input.state.state.phaseDefinitions[0]?.label ?? '',
+    phaseRequirements: input.state.state.phaseDefinitions.map(
+      getPhase10PhaseRequirements,
+    ),
     players: input.participants.map((participant) => ({
       controller: participant.controller,
       displayName: participant.displayName,

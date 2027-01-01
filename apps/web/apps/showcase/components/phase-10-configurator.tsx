@@ -7,8 +7,6 @@ import {
   addPhase10Phase,
   addPhase10Requirement,
   canResizePhase10Requirement,
-  formatPhase10RequirementLabel,
-  formatPhase10RequirementSummary,
   movePhase10Phase,
   phase10ExamplePresets,
   removePhase10Phase,
@@ -17,6 +15,13 @@ import {
   type Phase10PhaseDefinition,
   type Phase10TableConfig,
 } from '@repo/game-phase-10';
+
+import {
+  phase10PhaseName,
+  phase10RequirementName,
+  phase10RequirementsSummary,
+  type Phase10GameText,
+} from './phase-10-game-text';
 
 export type Phase10ConfiguratorLabels = {
   addPhaseAction: string;
@@ -62,11 +67,13 @@ function TableButton({
 /** Lets players choose who sits at the table and which phases they play. */
 export function Phase10Configurator({
   config,
+  gameText,
   labels,
   onChange,
   onStart,
 }: {
   config: Phase10TableConfig;
+  gameText: Phase10GameText;
   labels: Phase10ConfiguratorLabels;
   onChange: (config: Phase10TableConfig) => void;
   onStart: () => void;
@@ -117,10 +124,10 @@ export function Phase10Configurator({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-white">
-                      {phase.label}
+                      {phase10PhaseName(index + 1, requirements, gameText)}
                     </p>
                     <p className="text-sm text-white/60">
-                      {formatPhase10RequirementSummary(requirements)}
+                      {phase10RequirementsSummary(requirements, gameText)}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -164,7 +171,7 @@ export function Phase10Configurator({
                       className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/12 px-3 py-2"
                     >
                       <span className="mr-1 text-sm font-medium text-white">
-                        {formatPhase10RequirementLabel(requirement)}
+                        {phase10RequirementName(requirement, gameText)}
                       </span>
                       <TableButton
                         disabled={!canResizePhase10Requirement(requirement, -1)}

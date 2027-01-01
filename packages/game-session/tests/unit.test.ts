@@ -193,6 +193,51 @@ test('local session advances bot turns automatically and stops on a human turn',
   assert.equal(snapshot.viewerPlayerId, 'p3');
 });
 
+test('local session logs the events of every accepted move, bots included, until a restart', () => {
+  const adapter: GameAdapter<
+    { target: number },
+    CounterState,
+    CounterMove,
+    { by: PlayerId; total: number }
+  > = {
+    ...counterAdapter,
+    applyMove(state, move) {
+      const next = counterAdapter.applyMove(state, move);
+
+      return {
+        events: [{ by: move.playerId, total: next.state.total }],
+        state: next,
+      };
+    },
+  };
+  const session = createLocalGameSession({
+    adapter,
+    matchId: 'session-events',
+    participants,
+    setup: { target: 3 },
+    projectView: ({ state }) => state.state.total,
+  });
+
+  assert.deepEqual(session.getSnapshot().eventLog, []);
+
+  session.submitMove({
+    playerId: 'p1',
+    kind: 'increment',
+    createdAt: '2026-04-17T12:00:00.000Z',
+    payload: { amount: 1 },
+  });
+
+  const snapshot = session.getSnapshot();
+  assert.deepEqual(snapshot.eventLog, [
+    [{ by: 'p1', total: 1 }],
+    [{ by: 'p2', total: 2 }],
+  ]);
+  assert.equal(snapshot.history.length, snapshot.eventLog.length + 1);
+
+  session.restart();
+  assert.deepEqual(session.getSnapshot().eventLog, []);
+});
+
 test('local session snapshots expose and filter to the selected actor', () => {
   const session = createLocalGameSession({
     adapter: createSelectedActorCounterAdapter({
